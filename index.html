@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f0e7" />
+  <title>Table for Two — Dinner, decided.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#home" aria-label="Table for Two home"><span class="brand-icon">✳</span><span>table<br><i>for two</i></span></a>
+      <nav>
+        <button class="nav-item active" data-view="home">Tonight</button>
+        <button class="nav-item" data-view="collection">Restaurants <b id="nav-count">0</b></button>
+        <button class="nav-item" data-view="pending">Approvals <b id="pending-count">0</b></button>
+      </nav>
+    </aside>
+    <main>
+      <header class="topbar"><div class="mobile-brand">table for two</div><div class="top-note">YOU + BECCA</div><button class="avatar" title="You and Becca">S<span> + </span>B</button></header>
+      <section id="home-view" class="view active-view">
+        <div class="hero"><div class="hero-copy"><h1>Dinner,<br><em>decided.</em></h1><div class="hero-actions"><button class="button primary" id="open-game">Find out where to eat <span>↗</span></button><button class="button text-button" id="open-submit">＋ Add restaurant</button></div></div><div class="hero-art"><div class="sunburst">✳</div><div class="plate plate-back"></div><div class="plate"><span>table<br><i>for</i><br>two</span></div></div></div>
+        <div class="section-heading"><div><h2>Our restaurants</h2></div><button class="link-button" data-view="collection">View all <span>→</span></button></div>
+        <div class="restaurant-grid" id="featured-grid"></div>
+      </section>
+      <section id="collection-view" class="view"><div class="page-heading"><div><div class="eyebrow">THE PLACES WE LOVE</div><h1>Our collection<span class="period">.</span></h1><p>Every approved spot, saved for another lovely evening.</p></div><button class="button primary" id="collection-add">＋ Add a restaurant</button></div><div class="collection-tools"><label class="search"><span>⌕</span><input id="search-input" placeholder="Search restaurants, cuisine, neighborhood…"></label><select id="cuisine-filter"><option value="">All cuisines</option></select></div><div class="restaurant-grid" id="collection-grid"></div></section>
+      <section id="pending-view" class="view"><div class="page-heading"><div><h1>Approvals<span class="period">.</span></h1></div></div><div class="restaurant-grid" id="pending-grid"></div><div class="empty-state" id="pending-empty"><h3>No pending approvals</h3></div></section>
+      <section id="game-view" class="view"><button class="back-link" id="game-back">← Back to tonight</button><div class="game-shell"><div class="eyebrow" id="game-kicker">THE EVENING’S LITTLE GAME</div><div id="game-content"></div></div></section>
+      <footer></footer>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modal"><div class="modal"><button class="close-modal" id="close-modal" aria-label="Close">×</button><h2 id="modal-title">Add restaurant</h2><form id="restaurant-form"><label>Restaurant name<input required name="name" placeholder="Name" /></label><div class="form-row"><label>Cuisine<select required name="cuisine"><option value="">Choose…</option><option>Italian</option><option>Japanese</option><option>Mexican</option><option>French</option><option>American</option><option>Thai</option><option>Chinese</option><option>Mediterranean</option><option>Indian</option><option>Korean</option><option>Vietnamese</option><option>Other</option></select></label><label>Neighborhood<select required name="neighborhood"><option value="">Choose…</option><option>West Village</option><option>East Village</option><option>SoHo</option><option>Lower East Side</option><option>Williamsburg</option><option>Greenpoint</option><option>Park Slope</option><option>Flatiron</option><option>Chelsea</option><option>Upper West Side</option><option>Upper East Side</option><option>Chinatown</option><option>Other</option></select></label></div><div class="form-row"><label>Atmosphere<select required name="style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></label><label>Dining<select required name="outdoor"><option value="">Choose…</option><option value="both">Indoor & outdoor</option><option value="indoor">Indoor only</option><option value="outdoor">Outdoor only</option></select></label></div><label>Distance from home<select required name="distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></label><label>Note <span class="optional">OPTIONAL</span><textarea name="note" rows="2" placeholder="Add a note…"></textarea></label><button class="button primary full" type="submit">Send for approval <span>↗</span></button></form></div></div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
