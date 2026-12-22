@@ -1,23 +1,210 @@
-const KEY='tablefortwo-v2',HISTORY_KEY='tablefortwo-history-v1',SEEN_KEY='tablefortwo-new-restaurants-seen'; let restaurants=(JSON.parse(localStorage.getItem(KEY)||'[]')).map((r,i)=>({...r,id:r.id||i+1})); let history=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]'),game={},visitTargetId=null;
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-function save(){localStorage.setItem(KEY,JSON.stringify(restaurants));render()}
-function icon(cuisine){return cuisine?.slice(0,1).toUpperCase()||'+'}
-function ago(date){if(!date)return 'Not yet visited';const days=Math.floor((Date.now()-new Date(date+'T00:00:00'))/86400000);if(days<1)return 'Visited today';if(days<30)return `Visited ${days} days ago`;const months=Math.floor(days/30);if(months<12)return `Visited ${months} month${months===1?'':'s'} ago`;const years=Math.floor(months/12);return `Visited ${years} year${years===1?'':'s'} ago`}
-function card(r,index,opts={}){return `<article class="restaurant-card ${opts.game?'game-card':''} ${opts.selected?'selected':''}" ${opts.game?`data-game-id="${r.id}" role="button" tabindex="0" aria-pressed="${opts.selected?'true':'false'}"`:''}><div class="card-body"><div class="card-title"><h3>${esc(r.name)}</h3></div><div class="meta">${esc(r.cuisine)} · ${esc(r.neighborhood)}</div><div class="tags"><span class="tag">${r.style}</span><span class="tag">${r.outdoor==='both'?'Indoor + outdoor':r.outdoor==='outdoor'?'Outdoor':'Indoor'}</span></div><div class="card-foot"><span>${ago(r.visited)}</span>${opts.pending?`<span>${esc(r.addedBy)} · pending</span>`:opts.game?'':'<button data-visit="'+r.id+'">Log visit +</button>'}</div>${opts.pending?`<div class="card-foot"><button class="approve" data-approve="${r.id}">Approve</button><button class="reject" data-reject="${r.id}">Pass</button></div>`:r.note?`<div class="meta note">${esc(r.note)}</div>`:''}</div></article>`}
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderHistory(){let counts=restaurants.filter(r=>r.removedCount).sort((a,b)=>b.removedCount-a.removedCount);$('#history-empty').style.display=history.length?'none':'block';$('#history-games').innerHTML=history.length?`${counts.length?`<section class="history-section"><h2>Most removed</h2><div class="history-counts">${counts.map(r=>`<article class="history-count"><strong>${esc(r.name)}</strong><span>${r.removedCount}×</span><small>You ${r.removedBy?.You||0} · Becca ${r.removedBy?.Becca||0}</small></article>`).join('')}</div></section>`:''}<section class="history-section"><h2>Games</h2><div class="history-list">${history.map(g=>`<article class="history-entry"><div class="history-date">${new Date(g.playedAt).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</div><h3>${esc(g.winner.name)}</h3><div class="meta">${esc(g.winner.cuisine)} · ${esc(g.winner.neighborhood)}</div><div class="history-removed">${g.removed.map(x=>`${esc(x.name)} · ${esc(x.player)} removed`).join('<br>')}</div></article>`).join('')}</div></section>`:''}
-function view(name){$$('.view').forEach(e=>e.classList.remove('active-view'));$('#'+name+'-view').classList.add('active-view');$$('.icon-button').forEach(e=>e.classList.toggle('active',e.dataset.view===name));if(name==='collection'){localStorage.setItem(SEEN_KEY,String(Date.now()));render()}if(name==='history')renderHistory();window.scrollTo(0,0)}
-function render(){const approved=restaurants.filter(r=>r.approved),pending=restaurants.filter(r=>!r.approved),seen=Number(localStorage.getItem(SEEN_KEY)||0),newCount=restaurants.filter(r=>r.createdAt&&r.createdAt>seen).length;$('#nav-count').textContent=newCount;$('#nav-count').hidden=!newCount;let q=($('#search-input')?.value||'').toLowerCase(),c=$('#cuisine-filter')?.value||'';$('#collection-grid').innerHTML=approved.filter(r=>(!q||`${r.name} ${r.cuisine} ${r.neighborhood}`.toLowerCase().includes(q))&&(!c||r.cuisine===c)).map(card).join('')||'<div class="empty-state"><h3>No restaurants found</h3></div>';$('#pending-grid').innerHTML=pending.map(r=>card(r,0,{pending:true})).join('');$('#pending-empty').style.display=pending.length?'none':'block';let select=$('#cuisine-filter'),val=select.value,cuisines=[...new Set(approved.map(r=>r.cuisine))].sort();select.innerHTML='<option value="">All cuisines</option>'+cuisines.map(x=>`<option>${esc(x)}</option>`).join('');select.value=cuisines.includes(val)?val:'';renderHistory();}
-function toast(s){let e=$('#toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2400)}
-function openModal(){ $('#restaurant-form').reset();$('#modal').classList.add('open') }
-$$('.icon-button').forEach(b=>b.onclick=()=>view(b.dataset.view));$$('.link-button').forEach(b=>b.onclick=()=>view(b.dataset.view));$('#open-submit').onclick=$('#collection-add').onclick=openModal;$('#close-modal').onclick=()=>$('#modal').classList.remove('open');$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('open')};$('#search-input').oninput=render;$('#cuisine-filter').onchange=render;
-$('#restaurant-form').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));restaurants.unshift({id:Date.now(),name:d.name,cuisine:d.cuisine,neighborhood:d.neighborhood,style:d.style,outdoor:d.outdoor,distance:d.distance,visited:null,note:d.note,approved:false,addedBy:'You',createdAt:Date.now()});save();$('#modal').classList.remove('open');toast('Sent to Becca for approval ✳');view('pending')};
-document.addEventListener('click',e=>{let visitButton=e.target.closest('[data-visit]');if(visitButton){visitTargetId=Number(visitButton.dataset.visit);let r=restaurants.find(x=>x.id===visitTargetId);if(!r)return;$('#visit-form').reset();let today=new Date();$('#visit-date').value=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;$('#visit-date').max=$('#visit-date').value;$('#visit-title').textContent=`Log visit · ${r.name}`;$('#visit-modal').classList.add('open');return}let id=Number(e.target.dataset.approve||e.target.dataset.reject);if(!id)return;let r=restaurants.find(x=>x.id===id);if(e.target.dataset.approve){r.approved=true;save();toast(`${r.name} is on the menu! ✳`)}else if(e.target.dataset.reject){restaurants=restaurants.filter(x=>x.id!==id);save();toast('Suggestion passed along.')}});
-function closeVisit(){ $('#visit-modal').classList.remove('open') }
-$('#close-visit').onclick=closeVisit;$('#cancel-visit').onclick=closeVisit;$('#visit-modal').onclick=e=>{if(e.target.id==='visit-modal')closeVisit()};$('#visit-form').onsubmit=e=>{e.preventDefault();let date=$('#visit-date').value,r=restaurants.find(x=>x.id===visitTargetId);if(!r||!date)return;if(!window.confirm(`Log ${r.name} as visited on ${new Date(`${date}T12:00:00`).toLocaleDateString()}?`))return;r.visited=date;save();closeVisit();toast(`Visit date saved for ${r.name}`)};
-$('#open-game').onclick=()=>{view('game');showSettings()};$('#game-back').onclick=()=>view('home');
-function showSettings(){ $('#game-kicker').textContent='';$('#game-content').innerHTML=`<h1>Tonight’s settings</h1><div class="settings-grid"><div class="setting"><label>Distance</label><select id="g-distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></div><div class="setting"><label>Atmosphere</label><select id="g-style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></div><div class="setting"><label>Outdoor dining</label><select id="g-outdoor"><option value="">Choose…</option><option value="any">Either</option><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></div></div><div class="player-select"><label>Starting player</label><select id="g-player"><option>You</option><option>Becca</option></select></div><button class="button primary start-button" id="start-game">Start <span>↗</span></button><div id="pool-warning"></div>`;$('#start-game').onclick=startGame}
-function startGame(){let distance=$('#g-distance').value,style=$('#g-style').value,outdoor=$('#g-outdoor').value,starter=$('#g-player').value;if(!distance||!style||!outdoor){toast('Choose all three settings first.');return}let pool=restaurants.filter(r=>r.approved&&r.distance===distance&&r.style===style&&(outdoor==='any'||(outdoor==='outdoor'?r.outdoor!=='indoor':r.outdoor!=='outdoor')));if(pool.length<5){$('#pool-warning').innerHTML=`<div class="pool-warning">${pool.length} matches. Add more restaurants or change settings.</div>`;return}pool=pool.map(r=>({...r,weight:Math.max(1,Math.min(9,Math.floor((Date.now()-new Date((r.visited||'2020-01-01')+'T00:00:00'))/86400000/120)+1))}));let chosen=[];while(chosen.length<5){let total=pool.reduce((s,x)=>s+x.weight,0),n=Math.random()*total,ix=pool.findIndex(x=>(n-=x.weight)<=0);chosen.push(pool.splice(Math.max(ix,0),1)[0])}game={players:[starter==='You'?'Becca':'You',starter],round:0,picks:chosen,selected:[],removed:[],saved:false};showRound()}
-function showRound(){let player=game.players[game.round];$('#game-kicker').textContent=`PLAYER ${game.round?'A':'B'} · ${esc(player.toUpperCase())}`;let left=2-game.selected.length;$('#game-content').innerHTML=`<h1>Choose 2 to remove</h1><p class="game-subtitle"><span class="turn-count">${left}</span> remaining</p><div class="game-cards">${game.picks.map((r,i)=>card(r,i,{game:true,selected:game.selected.includes(r.id)})).join('')}</div><button class="button primary" id="send-turn" ${left?'disabled style="opacity:.45;cursor:not-allowed"':''}>${game.round===0?'Pass 2':'Reveal dinner'} <span>↗</span></button>`;$$('[data-game-id]').forEach(e=>{let toggle=()=>{let id=Number(e.dataset.gameId);if(game.selected.includes(id))game.selected=game.selected.filter(x=>x!==id);else if(game.selected.length<2)game.selected.push(id);showRound()};e.onclick=toggle;e.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggle()}}});$('#send-turn').onclick=()=>{game.removed.push(...game.picks.filter(r=>game.selected.includes(r.id)).map(r=>({restaurantId:r.id,name:r.name,player:game.players[game.round]})));game.picks=game.picks.filter(r=>!game.selected.includes(r.id));game.selected=[];if(game.round===0){game.round=1;showRound()}else showWinner()}}
-function showWinner(){let r=game.picks[0];if(!game.saved){for(const removal of game.removed){let item=restaurants.find(x=>x.id===removal.restaurantId);if(item){item.removedCount=(item.removedCount||0)+1;item.removedBy=item.removedBy||{};item.removedBy[removal.player]=(item.removedBy[removal.player]||0)+1}}history.unshift({playedAt:new Date().toISOString(),winner:{id:r.id,name:r.name,cuisine:r.cuisine,neighborhood:r.neighborhood},removed:game.removed});localStorage.setItem(HISTORY_KEY,JSON.stringify(history));localStorage.setItem(KEY,JSON.stringify(restaurants));game.saved=true}$('#game-kicker').textContent='TONIGHT';$('#game-content').innerHTML=`<h1>${esc(r.name)}</h1><p class="game-subtitle">${esc(r.cuisine)} · ${esc(r.neighborhood)}</p><article class="restaurant-card final-pick"><div class="card-body"><div class="tags"><span class="tag">${r.style}</span><span class="tag">${r.outdoor==='both'?'Indoor + outdoor':r.outdoor==='outdoor'?'Outdoor':'Indoor'}</span></div>${r.note?`<div class="meta note">${esc(r.note)}</div>`:''}</div></article><button class="button primary" id="done-game">Done</button><button class="button secondary" id="again-game">Again</button>`;$('#done-game').onclick=()=>view('home');$('#again-game').onclick=showSettings}
-render();
+const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+const $ = selector => document.querySelector(selector);
+const $$ = selector => [...document.querySelectorAll(selector)];
+const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
+let restaurants = [], history = [], game = {}, visitTargetId = null;
+let currentUser = null, coupleId = null, playerName = null, inviteCode = '', realtimeChannel = null, authMode = 'signin';
+
+function esc(value = '') { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+function toast(message) { const element = $('#toast'); element.textContent = message; element.classList.add('show'); setTimeout(() => element.classList.remove('show'), 2600); }
+function ago(date) { if (!date) return 'Not yet visited'; const days = Math.floor((Date.now() - new Date(`${date}T00:00:00`)) / 86400000); if (days < 1) return 'Visited today'; if (days < 30) return `Visited ${days} days ago`; const months = Math.floor(days / 30); if (months < 12) return `Visited ${months} month${months === 1 ? '' : 's'} ago`; const years = Math.floor(months / 12); return `Visited ${years} year${years === 1 ? '' : 's'} ago`; }
+function card(restaurant, options = {}) {
+  return `<article class="restaurant-card ${options.game ? 'game-card' : ''} ${options.selected ? 'selected' : ''}" ${options.game ? `data-game-id="${restaurant.id}" role="button" tabindex="0" aria-pressed="${options.selected ? 'true' : 'false'}"` : ''}><div class="card-body"><div class="card-title"><h3>${esc(restaurant.name)}</h3></div><div class="meta">${esc(restaurant.cuisine)} · ${esc(restaurant.neighborhood)}</div><div class="tags"><span class="tag">${esc(restaurant.style)}</span><span class="tag">${restaurant.outdoor === 'both' ? 'Indoor + outdoor' : restaurant.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span></div><div class="card-foot"><span>${ago(restaurant.visited)}</span>${options.pending ? `<span>${esc(restaurant.addedBy)} · pending</span>` : options.game ? '' : `<button data-visit="${restaurant.id}">Log visit +</button>`}</div>${options.pending ? `<div class="card-foot"><button class="approve" data-approve="${restaurant.id}">Approve</button><button class="reject" data-reject="${restaurant.id}">Pass</button></div>` : restaurant.note ? `<div class="meta note">${esc(restaurant.note)}</div>` : ''}</div></article>`;
+}
+function renderHistory() {
+  const counts = restaurants.filter(item => item.removedCount).sort((a,b) => b.removedCount - a.removedCount);
+  $('#history-empty').style.display = history.length ? 'none' : 'block';
+  $('#history-games').innerHTML = history.length ? `${counts.length ? `<section class="history-section"><h2>Most removed</h2><div class="history-counts">${counts.map(item => `<article class="history-count"><strong>${esc(item.name)}</strong><span>${item.removedCount}×</span><small>You ${item.removedBy?.You || 0} · Becca ${item.removedBy?.Becca || 0}</small></article>`).join('')}</div></section>` : ''}<section class="history-section"><h2>Games</h2><div class="history-list">${history.map(item => `<article class="history-entry"><div class="history-date">${new Date(item.playedAt).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</div><h3>${esc(item.winner.name)}</h3><div class="meta">${esc(item.winner.cuisine)} · ${esc(item.winner.neighborhood)}</div><div class="history-removed">${(item.removed || []).map(removed => `${esc(removed.name)} · ${esc(removed.player)} removed`).join('<br>')}</div></article>`).join('')}</div></section>` : '';
+}
+function render() {
+  const approved = restaurants.filter(item => item.approved), pending = restaurants.filter(item => !item.approved);
+  const lastSeen = Number(localStorage.getItem(SEEN_KEY(currentUser.id)) || 0);
+  const newCount = restaurants.filter(item => item.createdAt && item.createdAt > lastSeen).length;
+  $('#nav-count').textContent = newCount; $('#nav-count').hidden = !newCount;
+  const query = ($('#search-input')?.value || '').toLowerCase(), cuisine = $('#cuisine-filter')?.value || '';
+  $('#collection-grid').innerHTML = approved.filter(item => (!query || `${item.name} ${item.cuisine} ${item.neighborhood}`.toLowerCase().includes(query)) && (!cuisine || item.cuisine === cuisine)).map(item => card(item)).join('') || '<div class="empty-state"><h3>No restaurants found</h3></div>';
+  $('#pending-grid').innerHTML = pending.map(item => card(item, {pending:true})).join(''); $('#pending-empty').style.display = pending.length ? 'none' : 'block';
+  const select = $('#cuisine-filter'), previous = select.value, cuisines = [...new Set(approved.map(item => item.cuisine))].sort();
+  select.innerHTML = '<option value="">All cuisines</option>' + cuisines.map(value => `<option>${esc(value)}</option>`).join(''); select.value = cuisines.includes(previous) ? previous : '';
+  renderHistory();
+}
+async function loadSharedData() {
+  const [restaurantResult, gameResult, memberResult] = await Promise.all([
+    db.from('restaurants').select('*').eq('couple_id', coupleId).order('created_at', {ascending:false}),
+    db.from('games').select('*').eq('couple_id', coupleId).order('played_at', {ascending:false}),
+    db.from('couple_members').select('user_id,player_name').eq('couple_id', coupleId)
+  ]);
+  const error = restaurantResult.error || gameResult.error || memberResult.error;
+  if (error) { toast(`Could not sync: ${error.message}`); return; }
+  const players = Object.fromEntries(memberResult.data.map(member => [member.user_id, member.player_name]));
+  restaurants = restaurantResult.data.map(item => ({id:item.id,name:item.name,cuisine:item.cuisine,neighborhood:item.neighborhood,style:item.style,outdoor:item.outdoor,distance:item.distance,note:item.note,visited:item.visited,approved:item.approved,addedBy:players[item.added_by] || 'Partner',createdAt:new Date(item.created_at).getTime()}));
+  history = gameResult.data.map(item => ({playedAt:item.played_at,winner:{id:item.winner_restaurant_id,name:item.winner_name,cuisine:item.winner_cuisine,neighborhood:item.winner_neighborhood},removed:item.removed || []}));
+  const removedCounts = new Map();
+  for (const entry of history) for (const removed of entry.removed) {
+    const count = removedCounts.get(removed.restaurantId) || {total:0,by:{}}; count.total++; count.by[removed.player] = (count.by[removed.player] || 0) + 1; removedCounts.set(removed.restaurantId,count);
+  }
+  for (const item of restaurants) { const count = removedCounts.get(item.id); item.removedCount = count?.total || 0; item.removedBy = count?.by || {}; }
+  render();
+}
+function showView(name) {
+  $$('.view').forEach(item => item.classList.remove('active-view')); $(`#${name}-view`).classList.add('active-view');
+  $$('.icon-button').forEach(item => item.classList.toggle('active', item.dataset.view === name));
+  if (name === 'collection') { localStorage.setItem(SEEN_KEY(currentUser.id), String(Date.now())); render(); }
+  if (name === 'history') renderHistory(); window.scrollTo(0,0);
+}
+function showAuth() {
+  currentUser = null; coupleId = null; playerName = null; inviteCode = '';
+  if (realtimeChannel) db.removeChannel(realtimeChannel); realtimeChannel = null;
+  $('#app-header').hidden = true;
+  $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
+  $('#auth-form').hidden = false; $('#auth-switch').hidden = false; $('#pair-setup').hidden = true; $('#auth-message').textContent = '';
+}
+function showPairSetup() {
+  $('#app-header').hidden = true; $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
+  $('#auth-form').hidden = true; $('#auth-switch').hidden = true; $('#pair-setup').hidden = false; $('#auth-message').textContent = 'Create a table or join with Becca’s invite code.';
+}
+async function openCouple(data) {
+  coupleId = data.couple_id; playerName = data.player_name; inviteCode = data.invite_code;
+  $('#account-email').textContent = currentUser.email; $('#account-code').textContent = inviteCode;
+  $('#app-header').hidden = false; showView('home'); await loadSharedData();
+  if (!realtimeChannel) realtimeChannel = db.channel(`couple-${coupleId}`).on('postgres_changes',{event:'*',schema:'public',table:'restaurants',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'INSERT',schema:'public',table:'games',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'*',schema:'public',table:'game_sessions',filter:`couple_id=eq.${coupleId}`},event => handleGameSession(event.new)).subscribe();
+  await syncActiveGame();
+}
+function mapGameSession(row) { return {id:row.id,starterName:row.starter_name,currentPlayer:row.current_player,round:Number(row.round),candidates:row.candidates,removed:row.removed||[],status:row.status,winner:row.winner,selected:[]}; }
+async function handleGameSession(row) {
+  if (!row?.id) return;
+  if (row.status === 'completed') { if (row.winner) { game=mapGameSession(row); showView('game'); renderWinner(row.winner); } return; }
+  if (row.status !== 'in_progress') return;
+  game = mapGameSession(row);
+  if (row.current_player === playerName) { showView('game'); showRound(); }
+  else if (row.started_by === currentUser.id || game.id === row.id) { showView('game'); showWaiting(row.current_player); }
+}
+async function syncActiveGame() {
+  const {data,error} = await db.from('game_sessions').select('*').eq('couple_id',coupleId).eq('status','in_progress').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if (error) { toast(error.message); return; }
+  if (data) await handleGameSession(data);
+}
+function showWaiting(nextPlayer) {
+  $('#game-kicker').textContent = 'GAME IN PROGRESS';
+  $('#game-content').innerHTML = `<h1>Waiting for ${esc(nextPlayer)}</h1><p class="game-subtitle">Your turn will appear here.</p><button class="button secondary" id="leave-game">Back to tonight</button>`;
+  $('#leave-game').onclick = () => showView('home');
+}
+async function enterAccount(user) {
+  if (currentUser?.id === user.id && coupleId) return;
+  currentUser = user;
+  const {data:member,error} = await db.from('couple_members').select('couple_id,player_name').eq('user_id',user.id).maybeSingle();
+  if (error) { $('#auth-message').textContent = error.message; return; }
+  if (!member) { showPairSetup(); return; }
+  const {data:couple,error:coupleError} = await db.from('couples').select('invite_code').eq('id',member.couple_id).single();
+  if (coupleError) { $('#auth-message').textContent = coupleError.message; return; }
+  await openCouple({couple_id:member.couple_id,player_name:member.player_name,invite_code:couple.invite_code});
+}
+async function boot() {
+  const {data:{session}} = await db.auth.getSession();
+  if (session?.user) await enterAccount(session.user); else showAuth();
+  db.auth.onAuthStateChange((_event,session) => { if (session?.user) setTimeout(() => enterAccount(session.user),0); else showAuth(); });
+}
+
+$('#auth-switch').onclick = () => {
+  authMode = authMode === 'signin' ? 'signup' : 'signin';
+  $('#auth-submit').textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+  $('#auth-switch').textContent = authMode === 'signin' ? 'Create account' : 'Back to sign in';
+  $('#auth-form [name=password]').autocomplete = authMode === 'signin' ? 'current-password' : 'new-password'; $('#auth-message').textContent = '';
+};
+$('#auth-form').onsubmit = async event => {
+  event.preventDefault(); const form = Object.fromEntries(new FormData(event.currentTarget)); $('#auth-message').textContent = 'Signing in…';
+  const result = authMode === 'signin' ? await db.auth.signInWithPassword({email:form.email,password:form.password}) : await db.auth.signUp({email:form.email,password:form.password});
+  if (result.error) { $('#auth-message').textContent = result.error.message; return; }
+  if (result.data.session?.user) await enterAccount(result.data.session.user);
+  else $('#auth-message').textContent = 'Check your email to confirm your account, then sign in.';
+};
+$('#create-couple').onclick = async () => {
+  const {data,error} = await db.rpc('create_couple',{player_name:$('#player-name').value});
+  if (error) { $('#auth-message').textContent = error.message; return; }
+  await openCouple({...data[0],player_name:$('#player-name').value});
+};
+$('#join-couple').onclick = async () => {
+  const {data,error} = await db.rpc('join_couple',{code:$('#join-code').value,player_name:$('#player-name').value});
+  if (error) { $('#auth-message').textContent = error.message; return; }
+  await openCouple({...data[0],player_name:$('#player-name').value});
+};
+$('#account-copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteCode); toast('Invite code copied'); } catch { toast(`Invite code: ${inviteCode}`); } };
+$('#sign-out').onclick = async () => { const {error} = await db.auth.signOut(); if (error) toast(error.message); };
+
+$$('.icon-button').forEach(button => button.onclick = () => showView(button.dataset.view));
+$$('.link-button').forEach(button => button.onclick = () => showView(button.dataset.view));
+$('#open-submit').onclick = $('#collection-add').onclick = () => { $('#restaurant-form').reset(); $('#modal').classList.add('open'); };
+$('#close-modal').onclick = () => $('#modal').classList.remove('open');
+$('#modal').onclick = event => { if (event.target.id === 'modal') $('#modal').classList.remove('open'); };
+$('#search-input').oninput = render; $('#cuisine-filter').onchange = render;
+$('#restaurant-form').onsubmit = async event => {
+  event.preventDefault(); const fields = Object.fromEntries(new FormData(event.currentTarget));
+  const {error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,note:fields.note,added_by:currentUser.id});
+  if (error) { toast(error.message); return; } $('#modal').classList.remove('open'); toast('Sent for approval'); await loadSharedData(); showView('pending');
+};
+document.addEventListener('click', async event => {
+  const visitButton = event.target.closest('[data-visit]');
+  if (visitButton) { visitTargetId = visitButton.dataset.visit; const item = restaurants.find(row => row.id === visitTargetId); if (!item) return; $('#visit-form').reset(); const today = new Date(); $('#visit-date').value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; $('#visit-date').max = $('#visit-date').value; $('#visit-title').textContent = `Log visit · ${item.name}`; $('#visit-modal').classList.add('open'); return; }
+  const approveButton = event.target.closest('[data-approve]'), rejectButton = event.target.closest('[data-reject]');
+  if (approveButton) { const {error} = await db.from('restaurants').update({approved:true}).eq('couple_id',coupleId).eq('id',approveButton.dataset.approve); if (error) toast(error.message); else { toast('Restaurant approved'); await loadSharedData(); } }
+  if (rejectButton && window.confirm('Pass on this restaurant suggestion?')) { const {error} = await db.from('restaurants').delete().eq('couple_id',coupleId).eq('id',rejectButton.dataset.reject); if (error) toast(error.message); else { toast('Suggestion removed'); await loadSharedData(); } }
+});
+function closeVisit() { $('#visit-modal').classList.remove('open'); }
+$('#close-visit').onclick = $('#cancel-visit').onclick = closeVisit;
+$('#visit-modal').onclick = event => { if (event.target.id === 'visit-modal') closeVisit(); };
+$('#visit-form').onsubmit = async event => {
+  event.preventDefault(); const date = $('#visit-date').value, item = restaurants.find(row => row.id === visitTargetId); if (!item || !date) return;
+  if (!window.confirm(`Log ${item.name} as visited on ${new Date(`${date}T12:00:00`).toLocaleDateString()}?`)) return;
+  const {error} = await db.from('restaurants').update({visited:date}).eq('couple_id',coupleId).eq('id',item.id);
+  if (error) { toast(error.message); return; } closeVisit(); await loadSharedData(); toast(`Visit date saved for ${item.name}`);
+};
+$('#open-game').onclick = () => { showView('game'); showSettings(); };
+$('#game-back').onclick = () => showView('home');
+function showSettings() {
+  $('#game-kicker').textContent = '';
+  $('#game-content').innerHTML = `<h1>Tonight’s settings</h1><div class="settings-grid"><div class="setting"><label>Distance</label><select id="g-distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></div><div class="setting"><label>Atmosphere</label><select id="g-style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></div><div class="setting"><label>Outdoor dining</label><select id="g-outdoor"><option value="">Choose…</option><option value="any">Either</option><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></div></div><div class="player-select"><label>Starting player</label><select id="g-player"><option>You</option><option>Becca</option></select></div><button class="button primary start-button" id="start-game">Start <span>↗</span></button><div id="pool-warning"></div>`;
+  $('#g-player').value = playerName; $('#start-game').onclick = startGame;
+}
+async function startGame() {
+  const distance = $('#g-distance').value, style = $('#g-style').value, outdoor = $('#g-outdoor').value, starter = $('#g-player').value;
+  if (!distance || !style || !outdoor) { toast('Choose all three settings first.'); return; }
+  let pool = restaurants.filter(item => item.approved && item.distance === distance && item.style === style && (outdoor === 'any' || (outdoor === 'outdoor' ? item.outdoor !== 'indoor' : item.outdoor !== 'outdoor')));
+  if (pool.length < 5) { $('#pool-warning').innerHTML = `<div class="pool-warning">${pool.length} matches. Add restaurants or change settings.</div>`; return; }
+  pool = pool.map(item => ({...item,weight:Math.max(1,Math.min(9,Math.floor((Date.now()-new Date((item.visited||'2020-01-01')+'T00:00:00'))/86400000/120)+1))}));
+  const chosen = [];
+  while (chosen.length < 5) { const total = pool.reduce((sum,item) => sum + item.weight,0); let number = Math.random() * total; const index = pool.findIndex(item => (number -= item.weight) <= 0); chosen.push(pool.splice(Math.max(index,0),1)[0]); }
+  const row = {couple_id:coupleId,started_by:currentUser.id,starter_name:starter,current_player:starter === 'You' ? 'Becca' : 'You',round:0,status:'in_progress',candidates:chosen,removed:[]};
+  const {data,error} = await db.from('game_sessions').insert(row).select('*').single();
+  if (error) { toast(error.message); return; }
+  game = mapGameSession(data); await handleGameSession(data);
+}
+function showRound() {
+  const remaining = 2 - game.selected.length;
+  $('#game-kicker').textContent = `PLAYER ${game.currentPlayer.toUpperCase()}`;
+  $('#game-content').innerHTML = `<h1>Choose 2 to remove</h1><p class="game-subtitle"><span class="turn-count">${remaining}</span> remaining</p><div class="game-cards">${game.candidates.map(item => card(item,{game:true,selected:game.selected.includes(item.id)})).join('')}</div><button class="button primary" id="send-turn" ${remaining ? 'disabled style="opacity:.45;cursor:not-allowed"' : ''}>${game.round === 0 ? 'Pass 2' : 'Reveal dinner'} <span>↗</span></button>`;
+  $$('[data-game-id]').forEach(element => {
+    const toggle = () => { const id = element.dataset.gameId; if (game.selected.includes(id)) game.selected = game.selected.filter(value => value !== id); else if (game.selected.length < 2) game.selected.push(id); showRound(); };
+    element.onclick = toggle; element.onkeydown = keyEvent => { if (keyEvent.key === 'Enter' || keyEvent.key === ' ') { keyEvent.preventDefault(); toggle(); } };
+  });
+  $('#send-turn').onclick = async () => {
+    const removed = [...game.removed,...game.candidates.filter(item => game.selected.includes(item.id)).map(item => ({restaurantId:item.id,name:item.name,player:game.currentPlayer}))];
+    const candidates = game.candidates.filter(item => !game.selected.includes(item.id));
+    if (game.round === 0) {
+      const {data,error} = await db.from('game_sessions').update({candidates,removed,current_player:game.starterName,round:1}).eq('couple_id',coupleId).eq('id',game.id).select('*').single();
+      if (error) { toast(error.message); return; } await handleGameSession(data);
+    } else await finishGame(candidates[0],removed);
+  };
+}
+async function finishGame(winner,removed) {
+  const winnerData = {id:winner.id,name:winner.name,cuisine:winner.cuisine,neighborhood:winner.neighborhood,style:winner.style,outdoor:winner.outdoor,note:winner.note};
+  const {error:gameError} = await db.from('games').insert({couple_id:coupleId,started_by:currentUser.id,winner_restaurant_id:winner.id,winner_name:winner.name,winner_cuisine:winner.cuisine,winner_neighborhood:winner.neighborhood,removed}).select('id').single();
+  if (gameError) { toast(gameError.message); return; }
+  const {data,error} = await db.from('game_sessions').update({status:'completed',removed,winner:winnerData}).eq('couple_id',coupleId).eq('id',game.id).select('*').single();
+  if (error) { toast(error.message); return; } await loadSharedData(); await handleGameSession(data);
+}
+function renderWinner(winner) {
+  $('#game-kicker').textContent = 'TONIGHT';
+  $('#game-content').innerHTML = `<h1>${esc(winner.name)}</h1><p class="game-subtitle">${esc(winner.cuisine)} · ${esc(winner.neighborhood)}</p><article class="restaurant-card final-pick"><div class="card-body"><div class="tags"><span class="tag">${esc(winner.style)}</span><span class="tag">${winner.outdoor === 'both' ? 'Indoor + outdoor' : winner.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span></div>${winner.note ? `<div class="meta note">${esc(winner.note)}</div>` : ''}</div></article><button class="button primary" id="done-game">Done</button>`;
+  $('#done-game').onclick = () => showView('home');
+}
+boot();
