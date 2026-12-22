@@ -3,7 +3,8 @@ const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
 let restaurants = [], history = [], game = {}, visitTargetId = null;
-let currentUser = null, coupleId = null, playerName = null, inviteCode = '', realtimeChannel = null, authMode = 'signin';
+let currentUser = null, coupleId = null, playerName = null, inviteCode = '', realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
+const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
 
 function esc(value = '') { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
 function toast(message) { const element = $('#toast'); element.textContent = message; element.classList.add('show'); setTimeout(() => element.classList.remove('show'), 2600); }
@@ -57,11 +58,29 @@ function showAuth() {
   if (realtimeChannel) db.removeChannel(realtimeChannel); realtimeChannel = null;
   $('#app-header').hidden = true;
   $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
-  $('#auth-form').hidden = false; $('#auth-switch').hidden = false; $('#pair-setup').hidden = true; $('#auth-message').textContent = '';
+  $('#auth-form').hidden = false; $('#create-password').hidden = false; $('#forgot-password').hidden = false; $('#pair-setup').hidden = true; setAuthMode('signin'); $('#auth-message').textContent = '';
 }
 function showPairSetup() {
   $('#app-header').hidden = true; $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
-  $('#auth-form').hidden = true; $('#auth-switch').hidden = true; $('#pair-setup').hidden = false; $('#auth-message').textContent = 'Create a table or join with Becca’s invite code.';
+  $('#auth-form').hidden = true; $('#create-password').hidden = true; $('#forgot-password').hidden = true; $('#pair-setup').hidden = false; $('#player-name').value = selectedLogin === 'Becca' ? 'Becca' : 'You'; $('#auth-message').textContent = 'Create a table or join with your partner’s invite code.';
+}
+function renderLoginChoice() {
+  $('#login-email').textContent = LOGIN_EMAILS[selectedLogin];
+  $$('.login-player').forEach(button => { const active = button.dataset.login === selectedLogin; button.classList.toggle('active',active); button.setAttribute('aria-pressed',String(active)); });
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  const recovery = mode === 'update-password';
+  $('#password-label').firstChild.textContent = recovery ? 'New password' : 'Password';
+  $('#auth-form [name=password]').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+  $('#auth-submit').textContent = mode === 'signin' ? 'Sign in' : recovery ? 'Save new password' : 'Create password';
+  $('#create-password').hidden = mode !== 'signin'; $('#forgot-password').hidden = mode !== 'signin';
+  $('#auth-message').textContent = '';
+}
+function showPasswordRecovery() {
+  currentUser = null; coupleId = null; playerName = null; inviteCode = '';
+  $('#app-header').hidden = true; $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
+  $('#auth-form').hidden = false; $('#pair-setup').hidden = true; setAuthMode('update-password');
 }
 async function openCouple(data) {
   coupleId = data.couple_id; playerName = data.player_name; inviteCode = data.invite_code;
@@ -101,22 +120,30 @@ async function enterAccount(user) {
 }
 async function boot() {
   const {data:{session}} = await db.auth.getSession();
-  if (session?.user) await enterAccount(session.user); else showAuth();
-  db.auth.onAuthStateChange((_event,session) => { if (session?.user) setTimeout(() => enterAccount(session.user),0); else showAuth(); });
+  const isRecovery = window.location.hash.includes('type=recovery');
+  if (isRecovery) showPasswordRecovery(); else if (session?.user) await enterAccount(session.user); else showAuth();
+  db.auth.onAuthStateChange((event,session) => { if (event === 'PASSWORD_RECOVERY') { showPasswordRecovery(); return; } if (session?.user) setTimeout(() => enterAccount(session.user),0); else showAuth(); });
 }
 
-$('#auth-switch').onclick = () => {
-  authMode = authMode === 'signin' ? 'signup' : 'signin';
-  $('#auth-submit').textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
-  $('#auth-switch').textContent = authMode === 'signin' ? 'Create account' : 'Back to sign in';
-  $('#auth-form [name=password]').autocomplete = authMode === 'signin' ? 'current-password' : 'new-password'; $('#auth-message').textContent = '';
+$$('.login-player').forEach(button => button.onclick = () => { selectedLogin = button.dataset.login; renderLoginChoice(); $('#auth-message').textContent = ''; });
+$('#create-password').onclick = () => setAuthMode('signup');
+$('#forgot-password').onclick = async () => {
+  $('#auth-message').textContent = 'Sending recovery email…';
+  const {error} = await db.auth.resetPasswordForEmail(LOGIN_EMAILS[selectedLogin],{redirectTo:window.location.origin});
+  $('#auth-message').textContent = error ? error.message : 'If an account exists, a password reset link is on its way.';
 };
 $('#auth-form').onsubmit = async event => {
-  event.preventDefault(); const form = Object.fromEntries(new FormData(event.currentTarget)); $('#auth-message').textContent = 'Signing in…';
-  const result = authMode === 'signin' ? await db.auth.signInWithPassword({email:form.email,password:form.password}) : await db.auth.signUp({email:form.email,password:form.password});
+  event.preventDefault(); const form = Object.fromEntries(new FormData(event.currentTarget)); $('#auth-message').textContent = authMode === 'signin' ? 'Signing in…' : authMode === 'signup' ? 'Creating password…' : 'Saving password…';
+  if (authMode === 'update-password') {
+    const {error} = await db.auth.updateUser({password:form.password});
+    if (error) { $('#auth-message').textContent = error.message; return; }
+    await db.auth.signOut(); showAuth(); $('#auth-message').textContent = 'Password updated. Sign in with your new password.'; return;
+  }
+  const email = LOGIN_EMAILS[selectedLogin];
+  const result = authMode === 'signin' ? await db.auth.signInWithPassword({email,password:form.password}) : await db.auth.signUp({email,password:form.password,options:{emailRedirectTo:window.location.origin}});
   if (result.error) { $('#auth-message').textContent = result.error.message; return; }
   if (result.data.session?.user) await enterAccount(result.data.session.user);
-  else $('#auth-message').textContent = 'Check your email to confirm your account, then sign in.';
+  else $('#auth-message').textContent = 'Check that email to confirm your password, then sign in.';
 };
 $('#create-couple').onclick = async () => {
   const {data,error} = await db.rpc('create_couple',{player_name:$('#player-name').value});
