@@ -5,6 +5,19 @@ const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
 let restaurants = [], history = [], game = {}, visitTargetId = null;
 let currentUser = null, coupleId = null, playerName = null, inviteCode = '', realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
 const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
+const CUISINES = ['American','Burmese','Chinese','Ethiopian','Filipino','French','Indian','Italian','Japanese','Korean','Mediterranean','Mexican','Puerto Rican','Scandinavian','Seafood','Thai','Vietnamese','Other'];
+const NEIGHBORHOODS = {
+  Manhattan: [
+    'Inwood','Washington Heights (North)','Washington Heights (South)','Hamilton Heights-Sugar Hill','Manhattanville-West Harlem','Morningside Heights','Harlem (North)','Harlem (South)','East Harlem (North)','East Harlem (South)','Upper West Side-Manhattan Valley','Upper West Side (Central)','Upper West Side-Lincoln Square','Upper East Side-Yorkville','Upper East Side-Carnegie Hill','Upper East Side-Lenox Hill-Roosevelt Island',"Hell's Kitchen",'Midtown-Times Square','East Midtown-Turtle Bay','Chelsea-Hudson Yards','Midtown South-Flatiron-Union Square','Murray Hill-Kips Bay','Gramercy','West Village','Greenwich Village','Stuyvesant Town-Peter Cooper Village','East Village','SoHo-Little Italy-Hudson Square','Tribeca-Civic Center','Lower East Side','Chinatown-Two Bridges','Financial District-Battery Park City'
+  ],
+  Brooklyn: [
+    'Greenpoint','Williamsburg','East Williamsburg','South Williamsburg','Bushwick (West)','Bushwick (East)','Bedford-Stuyvesant (West)','Bedford-Stuyvesant (East)','Clinton Hill','Fort Greene','Downtown Brooklyn-DUMBO-Boerum Hill','Brooklyn Heights','Carroll Gardens-Cobble Hill-Gowanus-Red Hook','Prospect Heights','Park Slope','Windsor Terrace-South Slope','Sunset Park (West)','Sunset Park (Central)','Sunset Park (East)-Borough Park (West)','Borough Park','Kensington','Flatbush','Flatbush (West)-Ditmas Park-Parkville','East Flatbush-Erasmus','East Flatbush-Farragut','East Flatbush-Rugby','Prospect Lefferts Gardens-Wingate','Crown Heights (North)','Crown Heights (South)','Ocean Hill','Brownsville','East New York (North)','East New York-City Line','East New York-New Lots','Cypress Hills','Canarsie','Flatlands','Midwood','Mapleton-Midwood (West)','Bensonhurst','Bath Beach','Gravesend','Gravesend (West)','Gravesend (South)','Madison','Marine Park-Mill Basin-Bergen Beach','Sheepshead Bay-Manhattan Beach-Gerritsen Beach','Brighton Beach','Coney Island-Sea Gate','Bay Ridge','Dyker Heights','Sunset Park','Marine Park','Mill Basin','Bergen Beach'
+  ],
+  Queens: [
+    'College Point','Whitestone-Beechhurst','Bay Terrace-Clearview','Bayside','Douglaston-Little Neck','Glen Oaks-Floral Park-New Hyde Park','Murray Hill-Broadway Flushing','Flushing-Willets Point','East Flushing','Auburndale','Fresh Meadows-Utopia','Oakland Gardens-Hollis Hills','Bellerose','Queens Village','Hollis','Jamaica Estates-Holliswood','Jamaica Hills-Briarwood','Jamaica','Pomonok-Electchester-Hillcrest','Kew Gardens Hills','Forest Hills','Rego Park','Elmhurst','East Elmhurst','Jackson Heights','North Corona','Corona','Woodside','Sunnyside','Long Island City-Hunters Point','Astoria (North)-Ditmars-Steinway','Astoria (Central)','Astoria (East)-Woodside (North)','Old Astoria-Hallets Point','Queensbridge-Ravenswood-Dutch Kills','Maspeth','Middle Village','Glendale','Ridgewood','Richmond Hill','South Richmond Hill','Woodhaven','Ozone Park (North)','Ozone Park','South Ozone Park','South Jamaica','St. Albans','Cambria Heights','Laurelton','Springfield Gardens (North)-Rochdale Village','Springfield Gardens (South)-Brookville','Rosedale','Baisley Park','Howard Beach-Lindenwood','Breezy Point-Belle Harbor-Rockaway Park-Broad Channel','Far Rockaway-Bayswater','Rockaway Beach-Arverne-Edgemere'
+  ],
+  'Common neighborhood names': ['Chinatown','LES','SoHo','TriBeCa','Flatiron','Chelsea','Upper East Side','Upper West Side','Other']
+};
 
 function esc(value = '') { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
 function toast(message) { const element = $('#toast'); element.textContent = message; element.classList.add('show'); setTimeout(() => element.classList.remove('show'), 2600); }
@@ -82,6 +95,10 @@ function showPasswordRecovery() {
   $('#app-header').hidden = true; $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
   $('#auth-form').hidden = false; $('#pair-setup').hidden = true; setAuthMode('update-password');
 }
+function populateRestaurantOptions() {
+  $('#cuisine-options').innerHTML = '<option value="">Choose…</option>' + CUISINES.map(value => `<option>${esc(value)}</option>`).join('');
+  $('#neighborhood-options').innerHTML = '<option value="">Choose…</option>' + Object.entries(NEIGHBORHOODS).map(([borough,items]) => `<optgroup label="${esc(borough)}">${items.map(value => `<option>${esc(value)}</option>`).join('')}</optgroup>`).join('');
+}
 async function openCouple(data) {
   coupleId = data.couple_id; playerName = data.player_name; inviteCode = data.invite_code;
   $('#account-email').textContent = currentUser.email; $('#account-code').textContent = inviteCode;
@@ -119,6 +136,7 @@ async function enterAccount(user) {
   await openCouple({couple_id:member.couple_id,player_name:member.player_name,invite_code:couple.invite_code});
 }
 async function boot() {
+  populateRestaurantOptions();
   const {data:{session}} = await db.auth.getSession();
   const isRecovery = window.location.hash.includes('type=recovery');
   if (isRecovery) showPasswordRecovery(); else if (session?.user) await enterAccount(session.user); else showAuth();
