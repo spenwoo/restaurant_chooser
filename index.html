@@ -12,13 +12,12 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="wordmark" href="#home" aria-label="Table for Two home">T<span>·</span>T</a>
     <nav class="icon-nav" aria-label="Main navigation">
       <button class="icon-button active" data-view="home" aria-label="Tonight" title="Tonight"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button>
       <button class="icon-button" data-view="collection" aria-label="Restaurants" title="Restaurants"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="nav-count" id="nav-count">0</span></button>
-      <button class="icon-button" data-view="pending" aria-label="Approvals" title="Approvals"><svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/><path d="M16 3v5m-2.5-2.5h5"/></svg><span class="nav-count" id="pending-count">0</span></button>
+      <button class="icon-button" data-view="pending" aria-label="Approvals" title="Approvals"><svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/><path d="M16 3v5m-2.5-2.5h5"/></svg></button>
+      <button class="icon-button" data-view="history" aria-label="History" title="History"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></svg></button>
     </nav>
-    <div class="couple-mark" aria-label="You and Becca">S<span>+</span>B</div>
   </header>
   <main>
     <section id="home-view" class="view active-view">
@@ -35,6 +34,7 @@
       <div class="restaurant-grid" id="collection-grid"></div>
     </section>
     <section id="pending-view" class="view"><div class="page-heading"><h1>Approvals<span class="period">.</span></h1></div><div class="restaurant-grid" id="pending-grid"></div><div class="empty-state" id="pending-empty"><h3>No pending approvals</h3></div></section>
+    <section id="history-view" class="view"><div class="page-heading"><h1>History<span class="period">.</span></h1></div><div id="history-games"></div><div class="empty-state" id="history-empty"><h3>No games played yet</h3></div></section>
     <section id="game-view" class="view"><button class="back-link" id="game-back"><span aria-hidden="true">←</span> Tonight</button><div class="game-shell"><div class="eyebrow" id="game-kicker"></div><div id="game-content"></div></div></section>
   </main>
   <div class="modal-backdrop" id="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="close-modal" id="close-modal" aria-label="Close">×</button><h2 id="modal-title">Add restaurant</h2><form id="restaurant-form"><label>Restaurant name<input required name="name" placeholder="Name" /></label><div class="form-row"><label>Cuisine<select required name="cuisine"><option value="">Choose…</option><option>Italian</option><option>Japanese</option><option>Mexican</option><option>French</option><option>American</option><option>Thai</option><option>Chinese</option><option>Mediterranean</option><option>Indian</option><option>Korean</option><option>Vietnamese</option><option>Other</option></select></label><label>Neighborhood<select required name="neighborhood"><option value="">Choose…</option><option>West Village</option><option>East Village</option><option>SoHo</option><option>Lower East Side</option><option>Williamsburg</option><option>Greenpoint</option><option>Park Slope</option><option>Flatiron</option><option>Chelsea</option><option>Upper West Side</option><option>Upper East Side</option><option>Chinatown</option><option>Other</option></select></label></div><div class="form-row"><label>Atmosphere<select required name="style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></label><label>Dining<select required name="outdoor"><option value="">Choose…</option><option value="both">Indoor & outdoor</option><option value="indoor">Indoor only</option><option value="outdoor">Outdoor only</option></select></label></div><label>Distance from home<select required name="distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></label><label>Note <span class="optional">OPTIONAL</span><textarea name="note" rows="2" placeholder="Add a note…"></textarea></label><button class="button primary full" type="submit">Send for approval <span aria-hidden="true">↗</span></button></form></div></div>
