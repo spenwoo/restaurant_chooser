@@ -76,7 +76,7 @@ begin
   if player_name not in ('You', 'Becca') then raise exception 'Choose a player name'; end if;
   if exists(select 1 from public.couple_members where user_id = auth.uid()) then raise exception 'This account already belongs to a couple'; end if;
   loop
-    new_code := upper(substr(encode(gen_random_bytes(8), 'hex'), 1, 12));
+    new_code := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
     exit when not exists(select 1 from public.couples where couples.invite_code = new_code);
   end loop;
   insert into public.couples(invite_code) values(new_code) returning id into new_id;

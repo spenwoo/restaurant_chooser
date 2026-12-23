@@ -169,12 +169,12 @@ $('#auth-form').onsubmit = async event => {
 };
 $('#create-couple').onclick = async () => {
   const {data,error} = await db.rpc('create_couple',{player_name:$('#player-name').value});
-  if (error) { $('#auth-message').textContent = error.message; return; }
+  if (error) { showAuth(); $('#auth-message').textContent = error.message; return; }
   await openCouple({...data[0],player_name:$('#player-name').value});
 };
 $('#join-couple').onclick = async () => {
   const {data,error} = await db.rpc('join_couple',{code:$('#join-code').value,player_name:$('#player-name').value});
-  if (error) { $('#auth-message').textContent = error.message; return; }
+  if (error) { showAuth(); $('#auth-message').textContent = error.message; return; }
   await openCouple({...data[0],player_name:$('#player-name').value});
 };
 $('#account-copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteCode); toast('Invite code copied'); } catch { toast(`Invite code: ${inviteCode}`); } };
