@@ -39,16 +39,23 @@ function render() {
   const lastSeen = Number(localStorage.getItem(SEEN_KEY(currentUser.id)) || 0);
   const newCount = restaurants.filter(item => item.createdAt && item.createdAt > lastSeen).length;
   $('#nav-count').textContent = newCount; $('#nav-count').hidden = !newCount;
-  const query = ($('#search-input')?.value || '').toLowerCase(), cuisine = $('#cuisine-filter')?.value || '';
-  $('#collection-grid').innerHTML = approved.filter(item => (!query || `${item.name} ${item.cuisine} ${item.neighborhood}`.toLowerCase().includes(query)) && (!cuisine || item.cuisine === cuisine)).map(item => card(item)).join('') || '<div class="empty-state"><h3>No restaurants found</h3></div>';
+  const cuisineSelect = $('#cuisine-filter'), neighborhoodSelect = $('#neighborhood-filter');
+  const previousCuisine = cuisineSelect.value, previousNeighborhood = neighborhoodSelect.value;
+  const cuisines = [...new Set(approved.map(item => item.cuisine))].sort((a,b) => a.localeCompare(b));
+  const neighborhoods = [...new Set(approved.map(item => item.neighborhood))].sort((a,b) => a.localeCompare(b));
+  cuisineSelect.innerHTML = '<option value="">All cuisines</option>' + cuisines.map(value => `<option>${esc(value)}</option>`).join('');
+  neighborhoodSelect.innerHTML = '<option value="">All neighborhoods</option>' + neighborhoods.map(value => `<option>${esc(value)}</option>`).join('');
+  cuisineSelect.value = cuisines.includes(previousCuisine) ? previousCuisine : '';
+  neighborhoodSelect.value = neighborhoods.includes(previousNeighborhood) ? previousNeighborhood : '';
+  const query = ($('#search-input')?.value || '').trim().toLocaleLowerCase(), cuisine = cuisineSelect.value, neighborhood = neighborhoodSelect.value, sortBy = $('#sort-select').value;
+  const visible = approved.filter(item => (!query || item.name.toLocaleLowerCase().includes(query)) && (!cuisine || item.cuisine === cuisine) && (!neighborhood || item.neighborhood === neighborhood)).sort((a,b) => a[sortBy].localeCompare(b[sortBy]) || a.name.localeCompare(b.name));
+  $('#collection-grid').innerHTML = visible.map(item => card(item)).join('') || '<div class="empty-state"><h3>No restaurants found</h3></div>';
   const removalCards = pendingRemovals.map(request => {
     const item = restaurants.find(restaurant => restaurant.id === request.restaurant_id) || {id:request.restaurant_id,name:request.restaurant_name,cuisine:request.cuisine,neighborhood:request.neighborhood,style:request.style,outdoor:request.outdoor,visited:null};
     const actions = request.requestedBy === playerName ? '<div class="card-foot">Awaiting approval</div>' : `<div class="card-foot"><button class="approve" data-removal-approve="${request.id}">Approve removal</button><button class="reject" data-removal-reject="${request.id}">Keep restaurant</button></div>`;
     return `<article class="restaurant-card"><div class="card-body"><div class="card-title"><h3>${esc(item.name)}</h3></div><div class="meta">${esc(item.cuisine)} · ${esc(item.neighborhood)}</div><div class="card-foot">${esc(request.requestedBy)} requested removal</div>${actions}</div></article>`;
   });
   $('#pending-grid').innerHTML = [...pending.map(item => card(item, {pending:true})),...removalCards].join(''); $('#pending-empty').style.display = pending.length || pendingRemovals.length ? 'none' : 'block';
-  const select = $('#cuisine-filter'), previous = select.value, cuisines = [...new Set(approved.map(item => item.cuisine))].sort();
-  select.innerHTML = '<option value="">All cuisines</option>' + cuisines.map(value => `<option>${esc(value)}</option>`).join(''); select.value = cuisines.includes(previous) ? previous : '';
   renderHistory();
 }
 function updateActiveGameButton() {
@@ -182,7 +189,9 @@ $$('.link-button').forEach(button => button.onclick = () => showView(button.data
 $('#open-submit').onclick = $('#collection-add').onclick = () => { $('#restaurant-form').reset(); $('#modal').classList.add('open'); };
 $('#close-modal').onclick = () => $('#modal').classList.remove('open');
 $('#modal').onclick = event => { if (event.target.id === 'modal') $('#modal').classList.remove('open'); };
-$('#search-input').oninput = render; $('#cuisine-filter').onchange = render;
+$('#search-input').oninput = render; $('#cuisine-filter').onchange = render; $('#neighborhood-filter').onchange = render; $('#sort-select').onchange = render;
+$('#toggle-sort').onclick = () => { const options = $('#sort-options'), open = options.hidden; options.hidden = !open; $('#toggle-sort').setAttribute('aria-expanded',String(open)); };
+$('#toggle-filter').onclick = () => { const options = $('#filter-options'), open = options.hidden; options.hidden = !open; $('#toggle-filter').setAttribute('aria-expanded',String(open)); };
 $('#restaurant-form').onsubmit = async event => {
   event.preventDefault(); const fields = Object.fromEntries(new FormData(event.currentTarget));
   const {error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,note:fields.note,added_by:currentUser.id});

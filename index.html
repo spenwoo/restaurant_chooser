@@ -32,7 +32,10 @@
     </section>
     <section id="collection-view" class="view">
       <div class="page-heading"><h1>Restaurants<span class="period">.</span></h1><button class="button primary" id="collection-add">＋ Add</button></div>
-      <div class="collection-tools"><label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="search-input" aria-label="Search restaurants" placeholder="Search"></label><select id="cuisine-filter" aria-label="Filter by cuisine"><option value="">All cuisines</option></select></div>
+      <label class="search collection-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="search-input" aria-label="Search restaurant names" placeholder="Search restaurants"></label>
+      <div class="collection-tools"><button type="button" class="button secondary" id="toggle-sort" aria-expanded="false">Sort</button><button type="button" class="button secondary" id="toggle-filter" aria-expanded="false">Filter</button></div>
+      <div class="collection-options" id="sort-options" hidden><label>Sort by<select id="sort-select" aria-label="Sort restaurants"><option value="name">Restaurant name</option><option value="cuisine">Cuisine</option><option value="neighborhood">Neighborhood</option></select></label></div>
+      <div class="collection-options" id="filter-options" hidden><label>Cuisine<select id="cuisine-filter" aria-label="Filter by cuisine"><option value="">All cuisines</option></select></label><label>Neighborhood<select id="neighborhood-filter" aria-label="Filter by neighborhood"><option value="">All neighborhoods</option></select></label></div>
       <div class="restaurant-grid" id="collection-grid"></div>
     </section>
     <section id="pending-view" class="view"><div class="page-heading"><h1>Approvals<span class="period">.</span></h1></div><div class="restaurant-grid" id="pending-grid"></div><div class="empty-state" id="pending-empty"><h3>No pending approvals</h3></div></section>
