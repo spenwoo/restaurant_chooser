@@ -2,7 +2,7 @@ const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUB
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
-let restaurants = [], history = [], pendingRemovals = [], game = {}, visitTargetId = null;
+let restaurants = [], history = [], pendingRemovals = [], game = {}, activeGame = null, visitTargetId = null;
 let currentUser = null, coupleId = null, playerName = null, realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
 const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
 const AUTH_REDIRECT_URL = 'https://restaurant-chooser-psi.vercel.app';
@@ -50,6 +50,9 @@ function render() {
   const select = $('#cuisine-filter'), previous = select.value, cuisines = [...new Set(approved.map(item => item.cuisine))].sort();
   select.innerHTML = '<option value="">All cuisines</option>' + cuisines.map(value => `<option>${esc(value)}</option>`).join(''); select.value = cuisines.includes(previous) ? previous : '';
   renderHistory();
+}
+function updateActiveGameButton() {
+  $('#resume-game').hidden = !activeGame;
 }
 async function loadSharedData() {
   const [restaurantResult, gameResult, memberResult, removalResult] = await Promise.all([
@@ -116,8 +119,9 @@ async function openCouple(data) {
 function mapGameSession(row) { return {id:row.id,starterName:row.starter_name,currentPlayer:row.current_player,round:Number(row.round),candidates:row.candidates,removed:row.removed||[],status:row.status,winner:row.winner,selected:[]}; }
 async function handleGameSession(row) {
   if (!row?.id) return;
-  if (row.status === 'completed') { if (row.winner) { game=mapGameSession(row); showView('game'); renderWinner(row.winner); } return; }
+  if (row.status === 'completed') { activeGame = null; updateActiveGameButton(); if (row.winner) { game=mapGameSession(row); showView('game'); renderWinner(row.winner); } return; }
   if (row.status !== 'in_progress') return;
+  activeGame = mapGameSession(row); updateActiveGameButton();
   game = mapGameSession(row);
   if (row.current_player === playerName) { showView('game'); showRound(); }
   else if (row.started_by === currentUser.id || game.id === row.id) { showView('game'); showWaiting(row.current_player); }
@@ -126,6 +130,7 @@ async function syncActiveGame() {
   const {data,error} = await db.from('game_sessions').select('*').eq('couple_id',coupleId).eq('status','in_progress').order('created_at',{ascending:false}).limit(1).maybeSingle();
   if (error) { toast(error.message); return; }
   if (data) await handleGameSession(data);
+  else { activeGame = null; updateActiveGameButton(); }
 }
 function showWaiting(nextPlayer) {
   $('#game-kicker').textContent = 'GAME IN PROGRESS';
@@ -214,7 +219,21 @@ $('#visit-form').onsubmit = async event => {
   const {error} = await db.from('restaurants').update({visited:date}).eq('couple_id',coupleId).eq('id',item.id);
   if (error) { toast(error.message); return; } closeVisit(); await loadSharedData(); toast(`Visit date saved for ${item.name}`);
 };
-$('#open-game').onclick = () => { showView('game'); showSettings(); };
+$('#open-game').onclick = async () => {
+  const {data,error} = await db.from('game_sessions').select('*').eq('couple_id',coupleId).eq('status','in_progress').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if (error) { toast(error.message); return; }
+  if (data) {
+    activeGame = mapGameSession(data); updateActiveGameButton();
+    window.alert('There is already an ongoing game. Continue it with “How its going”.');
+    return;
+  }
+  activeGame = null; updateActiveGameButton(); showView('game'); showSettings();
+};
+$('#resume-game').onclick = async () => {
+  await syncActiveGame();
+  if (activeGame && $('#game-view').classList.contains('active-view')) return;
+  if (activeGame) await handleGameSession(activeGame);
+};
 $('#game-back').onclick = () => showView('home');
 function showSettings() {
   $('#game-kicker').textContent = '';
@@ -222,6 +241,14 @@ function showSettings() {
   $('#g-player').value = playerName; $('#start-game').onclick = startGame;
 }
 async function startGame() {
+  const {data:ongoing,error:ongoingError} = await db.from('game_sessions').select('*').eq('couple_id',coupleId).eq('status','in_progress').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if (ongoingError) { toast(ongoingError.message); return; }
+  if (ongoing) {
+    activeGame = mapGameSession(ongoing); updateActiveGameButton();
+    window.alert('There is already an ongoing game. Continue it with “How its going”.');
+    showView('home');
+    return;
+  }
   const distance = $('#g-distance').value, style = $('#g-style').value, outdoor = $('#g-outdoor').value, starter = $('#g-player').value;
   if (!distance || !style || !outdoor) { toast('Choose all three settings first.'); return; }
   let pool = restaurants.filter(item => item.approved && item.distance === distance && item.style === style && (outdoor === 'any' || (outdoor === 'outdoor' ? item.outdoor !== 'indoor' : item.outdoor !== 'outdoor')));
