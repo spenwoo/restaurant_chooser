@@ -2,8 +2,8 @@ const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUB
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
-let restaurants = [], history = [], game = {}, visitTargetId = null;
-let currentUser = null, coupleId = null, playerName = null, inviteCode = '', realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
+let restaurants = [], history = [], pendingRemovals = [], game = {}, visitTargetId = null;
+let currentUser = null, coupleId = null, playerName = null, realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
 const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
 const AUTH_REDIRECT_URL = 'https://restaurant-chooser-psi.vercel.app';
 const CUISINES = ['American','Burmese','Chinese','Ethiopian','Filipino','French','Indian','Italian','Japanese','Korean','Mediterranean','Mexican','Puerto Rican','Scandinavian','Seafood','Thai','Vietnamese','Other'];
@@ -24,7 +24,10 @@ function esc(value = '') { return String(value).replace(/[&<>"']/g, char => ({'&
 function toast(message) { const element = $('#toast'); element.textContent = message; element.classList.add('show'); setTimeout(() => element.classList.remove('show'), 2600); }
 function ago(date) { if (!date) return 'Not yet visited'; const days = Math.floor((Date.now() - new Date(`${date}T00:00:00`)) / 86400000); if (days < 1) return 'Visited today'; if (days < 30) return `Visited ${days} days ago`; const months = Math.floor(days / 30); if (months < 12) return `Visited ${months} month${months === 1 ? '' : 's'} ago`; const years = Math.floor(months / 12); return `Visited ${years} year${years === 1 ? '' : 's'} ago`; }
 function card(restaurant, options = {}) {
-  return `<article class="restaurant-card ${options.game ? 'game-card' : ''} ${options.selected ? 'selected' : ''}" ${options.game ? `data-game-id="${restaurant.id}" role="button" tabindex="0" aria-pressed="${options.selected ? 'true' : 'false'}"` : ''}><div class="card-body"><div class="card-title"><h3>${esc(restaurant.name)}</h3></div><div class="meta">${esc(restaurant.cuisine)} · ${esc(restaurant.neighborhood)}</div><div class="tags"><span class="tag">${esc(restaurant.style)}</span><span class="tag">${restaurant.outdoor === 'both' ? 'Indoor + outdoor' : restaurant.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span></div><div class="card-foot"><span>${ago(restaurant.visited)}</span>${options.pending ? `<span>${esc(restaurant.addedBy)} · pending</span>` : options.game ? '' : `<button data-visit="${restaurant.id}">Log visit +</button>`}</div>${options.pending ? `<div class="card-foot"><button class="approve" data-approve="${restaurant.id}">Approve</button><button class="reject" data-reject="${restaurant.id}">Pass</button></div>` : restaurant.note ? `<div class="meta note">${esc(restaurant.note)}</div>` : ''}</div></article>`;
+  const removal = options.removalRequest;
+  const removalPending = pendingRemovals.some(request => request.restaurant_id === restaurant.id);
+  const status = removal ? `<div class="card-foot">${esc(removal.requestedBy)} requested removal${removal.requestedBy === playerName ? ' · awaiting approval' : ''}</div>${removal.requestedBy === playerName ? '' : `<div class="card-foot"><button class="approve" data-removal-approve="${removal.id}">Approve removal</button><button class="reject" data-removal-reject="${removal.id}">Keep restaurant</button></div>`}` : `<div class="card-foot"><span>${ago(restaurant.visited)}</span>${options.pending ? `<span>${esc(restaurant.addedBy)} · pending</span>` : options.game ? '' : `<button data-visit="${restaurant.id}">Log visit +</button>${removalPending ? '<span>Removal pending</span>' : `<button class="reject" data-request-removal="${restaurant.id}">Remove</button>`}`}</div>${options.pending ? `<div class="card-foot"><button class="approve" data-approve="${restaurant.id}">Approve</button><button class="reject" data-reject="${restaurant.id}">Pass</button></div>` : restaurant.note ? `<div class="meta note">${esc(restaurant.note)}</div>` : ''}`;
+  return `<article class="restaurant-card ${options.game ? 'game-card' : ''} ${options.selected ? 'selected' : ''}" ${options.game ? `data-game-id="${restaurant.id}" role="button" tabindex="0" aria-pressed="${options.selected ? 'true' : 'false'}"` : ''}><div class="card-body"><div class="card-title"><h3>${esc(restaurant.name)}</h3></div><div class="meta">${esc(restaurant.cuisine)} · ${esc(restaurant.neighborhood)}</div><div class="tags"><span class="tag">${esc(restaurant.style)}</span><span class="tag">${restaurant.outdoor === 'both' ? 'Indoor + outdoor' : restaurant.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span></div>${status}</div></article>`;
 }
 function renderHistory() {
   const counts = restaurants.filter(item => item.removedCount).sort((a,b) => b.removedCount - a.removedCount);
@@ -38,21 +41,28 @@ function render() {
   $('#nav-count').textContent = newCount; $('#nav-count').hidden = !newCount;
   const query = ($('#search-input')?.value || '').toLowerCase(), cuisine = $('#cuisine-filter')?.value || '';
   $('#collection-grid').innerHTML = approved.filter(item => (!query || `${item.name} ${item.cuisine} ${item.neighborhood}`.toLowerCase().includes(query)) && (!cuisine || item.cuisine === cuisine)).map(item => card(item)).join('') || '<div class="empty-state"><h3>No restaurants found</h3></div>';
-  $('#pending-grid').innerHTML = pending.map(item => card(item, {pending:true})).join(''); $('#pending-empty').style.display = pending.length ? 'none' : 'block';
+  const removalCards = pendingRemovals.map(request => {
+    const item = restaurants.find(restaurant => restaurant.id === request.restaurant_id) || {id:request.restaurant_id,name:request.restaurant_name,cuisine:request.cuisine,neighborhood:request.neighborhood,style:request.style,outdoor:request.outdoor,visited:null};
+    const actions = request.requestedBy === playerName ? '<div class="card-foot">Awaiting approval</div>' : `<div class="card-foot"><button class="approve" data-removal-approve="${request.id}">Approve removal</button><button class="reject" data-removal-reject="${request.id}">Keep restaurant</button></div>`;
+    return `<article class="restaurant-card"><div class="card-body"><div class="card-title"><h3>${esc(item.name)}</h3></div><div class="meta">${esc(item.cuisine)} · ${esc(item.neighborhood)}</div><div class="card-foot">${esc(request.requestedBy)} requested removal</div>${actions}</div></article>`;
+  });
+  $('#pending-grid').innerHTML = [...pending.map(item => card(item, {pending:true})),...removalCards].join(''); $('#pending-empty').style.display = pending.length || pendingRemovals.length ? 'none' : 'block';
   const select = $('#cuisine-filter'), previous = select.value, cuisines = [...new Set(approved.map(item => item.cuisine))].sort();
   select.innerHTML = '<option value="">All cuisines</option>' + cuisines.map(value => `<option>${esc(value)}</option>`).join(''); select.value = cuisines.includes(previous) ? previous : '';
   renderHistory();
 }
 async function loadSharedData() {
-  const [restaurantResult, gameResult, memberResult] = await Promise.all([
+  const [restaurantResult, gameResult, memberResult, removalResult] = await Promise.all([
     db.from('restaurants').select('*').eq('couple_id', coupleId).order('created_at', {ascending:false}),
     db.from('games').select('*').eq('couple_id', coupleId).order('played_at', {ascending:false}),
-    db.from('couple_members').select('user_id,player_name').eq('couple_id', coupleId)
+    db.from('couple_members').select('user_id,player_name').eq('couple_id', coupleId),
+    db.from('restaurant_removal_requests').select('*').eq('couple_id',coupleId).eq('status','pending').order('created_at',{ascending:false})
   ]);
-  const error = restaurantResult.error || gameResult.error || memberResult.error;
+  const error = restaurantResult.error || gameResult.error || memberResult.error || removalResult.error;
   if (error) { toast(`Could not sync: ${error.message}`); return; }
   const players = Object.fromEntries(memberResult.data.map(member => [member.user_id, member.player_name]));
   restaurants = restaurantResult.data.map(item => ({id:item.id,name:item.name,cuisine:item.cuisine,neighborhood:item.neighborhood,style:item.style,outdoor:item.outdoor,distance:item.distance,note:item.note,visited:item.visited,approved:item.approved,addedBy:players[item.added_by] || 'Partner',createdAt:new Date(item.created_at).getTime()}));
+  pendingRemovals = removalResult.data.map(item => ({...item,requestedBy:players[item.requested_by] || 'Partner'}));
   history = gameResult.data.map(item => ({playedAt:item.played_at,winner:{id:item.winner_restaurant_id,name:item.winner_name,cuisine:item.winner_cuisine,neighborhood:item.winner_neighborhood},removed:item.removed || []}));
   const removedCounts = new Map();
   for (const entry of history) for (const removed of entry.removed) {
@@ -68,15 +78,11 @@ function showView(name) {
   if (name === 'history') renderHistory(); window.scrollTo(0,0);
 }
 function showAuth() {
-  currentUser = null; coupleId = null; playerName = null; inviteCode = '';
+  currentUser = null; coupleId = null; playerName = null;
   if (realtimeChannel) db.removeChannel(realtimeChannel); realtimeChannel = null;
   $('#app-header').hidden = true;
   $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
-  $('#auth-form').hidden = false; $('#create-password').hidden = false; $('#forgot-password').hidden = false; $('#pair-setup').hidden = true; setAuthMode('signin'); $('#auth-message').textContent = '';
-}
-function showPairSetup() {
-  $('#app-header').hidden = true; $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
-  $('#auth-form').hidden = true; $('#create-password').hidden = true; $('#forgot-password').hidden = true; $('#pair-setup').hidden = false; $('#player-name').value = selectedLogin === 'Becca' ? 'Becca' : 'You'; $('#auth-message').textContent = 'Create a table or join with your partner’s invite code.';
+  $('#auth-form').hidden = false; $('#create-password').hidden = false; $('#forgot-password').hidden = false; setAuthMode('signin'); $('#auth-message').textContent = '';
 }
 function renderLoginChoice() {
   $('#login-email').textContent = LOGIN_EMAILS[selectedLogin];
@@ -92,19 +98,19 @@ function setAuthMode(mode) {
   $('#auth-message').textContent = '';
 }
 function showPasswordRecovery() {
-  currentUser = null; coupleId = null; playerName = null; inviteCode = '';
+  currentUser = null; coupleId = null; playerName = null;
   $('#app-header').hidden = true; $$('.view').forEach(item => item.classList.remove('active-view')); $('#auth-view').classList.add('active-view');
-  $('#auth-form').hidden = false; $('#pair-setup').hidden = true; setAuthMode('update-password');
+  $('#auth-form').hidden = false; setAuthMode('update-password');
 }
 function populateRestaurantOptions() {
   $('#cuisine-options').innerHTML = '<option value="">Choose…</option>' + CUISINES.map(value => `<option>${esc(value)}</option>`).join('');
   $('#neighborhood-options').innerHTML = '<option value="">Choose…</option>' + Object.entries(NEIGHBORHOODS).map(([borough,items]) => `<optgroup label="${esc(borough)}">${items.map(value => `<option>${esc(value)}</option>`).join('')}</optgroup>`).join('');
 }
 async function openCouple(data) {
-  coupleId = data.couple_id; playerName = data.player_name; inviteCode = data.invite_code;
-  $('#account-email').textContent = currentUser.email; $('#account-code').textContent = inviteCode;
+  coupleId = data.couple_id; playerName = data.player_name;
+  $('#account-email').textContent = currentUser.email;
   $('#app-header').hidden = false; showView('home'); await loadSharedData();
-  if (!realtimeChannel) realtimeChannel = db.channel(`couple-${coupleId}`).on('postgres_changes',{event:'*',schema:'public',table:'restaurants',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'INSERT',schema:'public',table:'games',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'*',schema:'public',table:'game_sessions',filter:`couple_id=eq.${coupleId}`},event => handleGameSession(event.new)).subscribe();
+  if (!realtimeChannel) realtimeChannel = db.channel(`couple-${coupleId}`).on('postgres_changes',{event:'*',schema:'public',table:'restaurants',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'*',schema:'public',table:'restaurant_removal_requests',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'INSERT',schema:'public',table:'games',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'*',schema:'public',table:'game_sessions',filter:`couple_id=eq.${coupleId}`},event => handleGameSession(event.new)).subscribe();
   await syncActiveGame();
 }
 function mapGameSession(row) { return {id:row.id,starterName:row.starter_name,currentPlayer:row.current_player,round:Number(row.round),candidates:row.candidates,removed:row.removed||[],status:row.status,winner:row.winner,selected:[]}; }
@@ -129,12 +135,9 @@ function showWaiting(nextPlayer) {
 async function enterAccount(user) {
   if (currentUser?.id === user.id && coupleId) return;
   currentUser = user;
-  const {data:member,error} = await db.from('couple_members').select('couple_id,player_name').eq('user_id',user.id).maybeSingle();
-  if (error) { $('#auth-message').textContent = error.message; return; }
-  if (!member) { showPairSetup(); return; }
-  const {data:couple,error:coupleError} = await db.from('couples').select('invite_code').eq('id',member.couple_id).single();
-  if (coupleError) { $('#auth-message').textContent = coupleError.message; return; }
-  await openCouple({couple_id:member.couple_id,player_name:member.player_name,invite_code:couple.invite_code});
+  const {data,error} = await db.rpc('ensure_shared_table');
+  if (error) { showAuth(); $('#auth-message').textContent = error.message; return; }
+  await openCouple(data[0]);
 }
 async function boot() {
   populateRestaurantOptions();
@@ -167,17 +170,6 @@ $('#auth-form').onsubmit = async event => {
     $('#auth-message').textContent = resetError ? resetError.message : 'This login is already confirmed. A password setup link is on its way. Check your inbox and spam folder.';
   } else $('#auth-message').textContent = 'Check that email to confirm your password, then sign in.';
 };
-$('#create-couple').onclick = async () => {
-  const {data,error} = await db.rpc('create_couple',{player_name:$('#player-name').value});
-  if (error) { showAuth(); $('#auth-message').textContent = error.message; return; }
-  await openCouple({...data[0],player_name:$('#player-name').value});
-};
-$('#join-couple').onclick = async () => {
-  const {data,error} = await db.rpc('join_couple',{code:$('#join-code').value,player_name:$('#player-name').value});
-  if (error) { showAuth(); $('#auth-message').textContent = error.message; return; }
-  await openCouple({...data[0],player_name:$('#player-name').value});
-};
-$('#account-copy').onclick = async () => { try { await navigator.clipboard.writeText(inviteCode); toast('Invite code copied'); } catch { toast(`Invite code: ${inviteCode}`); } };
 $('#sign-out').onclick = async () => { const {error} = await db.auth.signOut(); if (error) toast(error.message); };
 
 $$('.icon-button').forEach(button => button.onclick = () => showView(button.dataset.view));
@@ -194,9 +186,24 @@ $('#restaurant-form').onsubmit = async event => {
 document.addEventListener('click', async event => {
   const visitButton = event.target.closest('[data-visit]');
   if (visitButton) { visitTargetId = visitButton.dataset.visit; const item = restaurants.find(row => row.id === visitTargetId); if (!item) return; $('#visit-form').reset(); const today = new Date(); $('#visit-date').value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; $('#visit-date').max = $('#visit-date').value; $('#visit-title').textContent = `Log visit · ${item.name}`; $('#visit-modal').classList.add('open'); return; }
+  const removeButton = event.target.closest('[data-request-removal]');
+  if (removeButton) {
+    const item = restaurants.find(row => row.id === removeButton.dataset.requestRemoval);
+    if (!item || !window.confirm(`Send a request to remove ${item.name}?`)) return;
+    const {error} = await db.rpc('request_restaurant_removal',{target_restaurant:item.id});
+    if (error) toast(error.message); else { toast('Removal sent for approval'); await loadSharedData(); showView('pending'); }
+    return;
+  }
   const approveButton = event.target.closest('[data-approve]'), rejectButton = event.target.closest('[data-reject]');
-  if (approveButton) { const {error} = await db.from('restaurants').update({approved:true}).eq('couple_id',coupleId).eq('id',approveButton.dataset.approve); if (error) toast(error.message); else { toast('Restaurant approved'); await loadSharedData(); } }
+  if (approveButton) { const {error} = await db.rpc('approve_restaurant',{target_restaurant:approveButton.dataset.approve}); if (error) toast(error.message); else { toast('Restaurant approved'); await loadSharedData(); } }
   if (rejectButton && window.confirm('Pass on this restaurant suggestion?')) { const {error} = await db.from('restaurants').delete().eq('couple_id',coupleId).eq('id',rejectButton.dataset.reject); if (error) toast(error.message); else { toast('Suggestion removed'); await loadSharedData(); } }
+  const removeApprove = event.target.closest('[data-removal-approve]'), removeKeep = event.target.closest('[data-removal-reject]');
+  if (removeApprove || removeKeep) {
+    const approve = Boolean(removeApprove), button = removeApprove || removeKeep;
+    if (!window.confirm(approve ? 'Remove this restaurant from the shared list permanently?' : 'Keep this restaurant in the shared list?')) return;
+    const {error} = await db.rpc('decide_restaurant_removal',{request_id:button.dataset.removalApprove || button.dataset.removalReject,approve});
+    if (error) toast(error.message); else { toast(approve ? 'Restaurant removed' : 'Restaurant kept'); await loadSharedData(); }
+  }
 });
 function closeVisit() { $('#visit-modal').classList.remove('open'); }
 $('#close-visit').onclick = $('#cancel-visit').onclick = closeVisit;

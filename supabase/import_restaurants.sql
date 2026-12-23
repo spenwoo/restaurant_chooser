@@ -1,30 +1,12 @@
--- Imports Spencer and Becca's initial 31 restaurant picks.
--- Replace the invite-code placeholder with the code shown in the app's Account page,
--- then run once after the shared table has been created.
--- Existing restaurants with the same name in that couple are left unchanged.
-
--- The invite code is intentionally supplied here instead of either player's email.
--- Replace this value in both target lookups below.
--- REPLACE_WITH_INVITE_CODE
-
-do $$
-begin
-  if not exists (
-    select 1
-    from public.couples c
-    join public.couple_members cm on cm.couple_id = c.id
-    where c.invite_code = 'REPLACE_WITH_INVITE_CODE'
-  ) then
-    raise exception 'Replace the invite-code placeholder with the shared table invite code shown in the app.';
-  end if;
-end $$;
+-- Imports Spencer and Becca's initial 31 restaurant picks into their one shared pool.
+-- Existing restaurants with the same name in that pool are left unchanged.
 
 with target as (
   select cm.couple_id, cm.user_id
   from public.couple_members cm
   join public.couples c on c.id = cm.couple_id
-  where c.invite_code = 'REPLACE_WITH_INVITE_CODE'
-  order by case when cm.player_name = 'You' then 0 else 1 end
+  join auth.users u on u.id = cm.user_id
+  where lower(u.email) = 'spencerwoo4@gmail.com'
   limit 1
 ), imported(name, cuisine, neighborhood, distance, style, outdoor) as (
   values
