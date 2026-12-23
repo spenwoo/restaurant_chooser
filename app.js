@@ -5,7 +5,7 @@ const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
 let restaurants = [], history = [], pendingRemovals = [], game = {}, activeGame = null, visitTargetId = null;
 let currentUser = null, coupleId = null, playerName = null, realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
 const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
-const AUTH_REDIRECT_URL = 'https://restaurant-chooser-psi.vercel.app';
+const AUTH_REDIRECT_URL = 'https://woocarestaurantchooser.fyi';
 const CUISINES = ['American','Burmese','Chinese','Ethiopian','Filipino','French','Indian','Italian','Japanese','Korean','Mediterranean','Mexican','Puerto Rican','Scandinavian','Seafood','Thai','Vietnamese','Other'];
 const NEIGHBORHOODS = {
   Manhattan: [
