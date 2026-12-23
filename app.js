@@ -5,6 +5,7 @@ const SEEN_KEY = userId => `new-restaurants-seen-${userId}`;
 let restaurants = [], history = [], game = {}, visitTargetId = null;
 let currentUser = null, coupleId = null, playerName = null, inviteCode = '', realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
 const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
+const AUTH_REDIRECT_URL = 'https://restaurant-chooser-psi.vercel.app';
 const CUISINES = ['American','Burmese','Chinese','Ethiopian','Filipino','French','Indian','Italian','Japanese','Korean','Mediterranean','Mexican','Puerto Rican','Scandinavian','Seafood','Thai','Vietnamese','Other'];
 const NEIGHBORHOODS = {
   Manhattan: [
@@ -147,7 +148,7 @@ $$('.login-player').forEach(button => button.onclick = () => { selectedLogin = b
 $('#create-password').onclick = () => setAuthMode('signup');
 $('#forgot-password').onclick = async () => {
   $('#auth-message').textContent = 'Sending recovery email…';
-  const {error} = await db.auth.resetPasswordForEmail(LOGIN_EMAILS[selectedLogin],{redirectTo:window.location.origin});
+  const {error} = await db.auth.resetPasswordForEmail(LOGIN_EMAILS[selectedLogin],{redirectTo:AUTH_REDIRECT_URL});
   $('#auth-message').textContent = error ? error.message : 'If an account exists, a password reset link is on its way.';
 };
 $('#auth-form').onsubmit = async event => {
@@ -158,10 +159,13 @@ $('#auth-form').onsubmit = async event => {
     await db.auth.signOut(); showAuth(); $('#auth-message').textContent = 'Password updated. Sign in with your new password.'; return;
   }
   const email = LOGIN_EMAILS[selectedLogin];
-  const result = authMode === 'signin' ? await db.auth.signInWithPassword({email,password:form.password}) : await db.auth.signUp({email,password:form.password,options:{emailRedirectTo:window.location.origin}});
+  const result = authMode === 'signin' ? await db.auth.signInWithPassword({email,password:form.password}) : await db.auth.signUp({email,password:form.password,options:{emailRedirectTo:AUTH_REDIRECT_URL}});
   if (result.error) { $('#auth-message').textContent = result.error.message; return; }
   if (result.data.session?.user) await enterAccount(result.data.session.user);
-  else $('#auth-message').textContent = 'Check that email to confirm your password, then sign in.';
+  else if (authMode === 'signup' && result.data.user && result.data.user.identities?.length === 0) {
+    const {error:resendError} = await db.auth.resend({type:'signup',email,options:{emailRedirectTo:AUTH_REDIRECT_URL}});
+    $('#auth-message').textContent = resendError ? 'Could not resend the confirmation email. Wait a minute, then try again.' : 'Confirmation email resent. Check your inbox and spam folder.';
+  } else $('#auth-message').textContent = 'Check that email to confirm your password, then sign in.';
 };
 $('#create-couple').onclick = async () => {
   const {data,error} = await db.rpc('create_couple',{player_name:$('#player-name').value});
