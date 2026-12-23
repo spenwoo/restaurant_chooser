@@ -163,8 +163,8 @@ $('#auth-form').onsubmit = async event => {
   if (result.error) { $('#auth-message').textContent = result.error.message; return; }
   if (result.data.session?.user) await enterAccount(result.data.session.user);
   else if (authMode === 'signup' && result.data.user && result.data.user.identities?.length === 0) {
-    const {error:resendError} = await db.auth.resend({type:'signup',email,options:{emailRedirectTo:AUTH_REDIRECT_URL}});
-    $('#auth-message').textContent = resendError ? 'Could not resend the confirmation email. Wait a minute, then try again.' : 'Confirmation email resent. Check your inbox and spam folder.';
+    const {error:resetError} = await db.auth.resetPasswordForEmail(email,{redirectTo:AUTH_REDIRECT_URL});
+    $('#auth-message').textContent = resetError ? resetError.message : 'This login is already confirmed. A password setup link is on its way. Check your inbox and spam folder.';
   } else $('#auth-message').textContent = 'Check that email to confirm your password, then sign in.';
 };
 $('#create-couple').onclick = async () => {
