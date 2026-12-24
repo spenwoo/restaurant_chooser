@@ -24,6 +24,7 @@ create table if not exists public.restaurants (
   style text not null check (style in ('Fancy', 'Casual')),
   outdoor text not null check (outdoor in ('both', 'indoor', 'outdoor')),
   distance text not null check (distance in ('Close', 'Far')),
+  timing text not null default 'Reservation' check (timing in ('Reservation', 'Walk-in')),
   note text not null default '',
   visited date,
   approved boolean not null default false,

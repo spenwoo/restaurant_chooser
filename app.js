@@ -27,7 +27,7 @@ function card(restaurant, options = {}) {
   const removal = options.removalRequest;
   const removalPending = pendingRemovals.some(request => request.restaurant_id === restaurant.id);
   const status = removal ? `<div class="card-foot">${esc(removal.requestedBy)} requested removal${removal.requestedBy === playerName ? ' · awaiting approval' : ''}</div>${removal.requestedBy === playerName ? '' : `<div class="card-foot"><button class="approve" data-removal-approve="${removal.id}">Approve removal</button><button class="reject" data-removal-reject="${removal.id}">Keep restaurant</button></div>`}` : `<div class="card-foot"><span>${ago(restaurant.visited)}</span>${options.pending ? `<span>${esc(restaurant.addedBy)} · pending</span>` : options.game ? '' : `<button data-visit="${restaurant.id}">Log visit +</button>${removalPending ? '<span>Removal pending</span>' : `<button class="reject" data-request-removal="${restaurant.id}">Remove</button>`}`}</div>${options.pending ? `<div class="card-foot"><button class="approve" data-approve="${restaurant.id}">Approve</button><button class="reject" data-reject="${restaurant.id}">Pass</button></div>` : restaurant.note ? `<div class="meta note">${esc(restaurant.note)}</div>` : ''}`;
-  return `<article class="restaurant-card ${options.game ? 'game-card' : ''} ${options.selected ? 'selected' : ''}" ${options.game ? `data-game-id="${restaurant.id}" role="button" tabindex="0" aria-pressed="${options.selected ? 'true' : 'false'}"` : ''}><div class="card-body"><div class="card-title"><h3>${esc(restaurant.name)}</h3></div><div class="meta">${esc(restaurant.cuisine)} · ${esc(restaurant.neighborhood)}</div><div class="tags"><span class="tag">${esc(restaurant.style)}</span><span class="tag">${restaurant.outdoor === 'both' ? 'Indoor + outdoor' : restaurant.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span></div>${status}</div></article>`;
+  return `<article class="restaurant-card ${options.game ? 'game-card' : ''} ${options.selected ? 'selected' : ''}" ${options.game ? `data-game-id="${restaurant.id}" role="button" tabindex="0" aria-pressed="${options.selected ? 'true' : 'false'}"` : ''}><div class="card-body"><div class="card-title"><h3>${esc(restaurant.name)}</h3></div><div class="meta">${esc(restaurant.cuisine)} · ${esc(restaurant.neighborhood)}</div><div class="tags"><span class="tag">${esc(restaurant.style)}</span><span class="tag">${restaurant.outdoor === 'both' ? 'Indoor + outdoor' : restaurant.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span><span class="tag">${esc(restaurant.timing || 'Reservation')}</span></div>${status}</div></article>`;
 }
 function renderHistory() {
   const counts = restaurants.filter(item => item.removedCount).sort((a,b) => b.removedCount - a.removedCount);
@@ -47,8 +47,8 @@ function render() {
   neighborhoodSelect.innerHTML = '<option value="">All neighborhoods</option>' + neighborhoods.map(value => `<option>${esc(value)}</option>`).join('');
   cuisineSelect.value = cuisines.includes(previousCuisine) ? previousCuisine : '';
   neighborhoodSelect.value = neighborhoods.includes(previousNeighborhood) ? previousNeighborhood : '';
-  const query = ($('#search-input')?.value || '').trim().toLocaleLowerCase(), cuisine = cuisineSelect.value, neighborhood = neighborhoodSelect.value, sortBy = $('#sort-select').value;
-  const visible = approved.filter(item => (!query || item.name.toLocaleLowerCase().includes(query)) && (!cuisine || item.cuisine === cuisine) && (!neighborhood || item.neighborhood === neighborhood)).sort((a,b) => a[sortBy].localeCompare(b[sortBy]) || a.name.localeCompare(b.name));
+  const query = ($('#search-input')?.value || '').trim().toLocaleLowerCase(), cuisine = cuisineSelect.value, neighborhood = neighborhoodSelect.value, timing = $('#timing-filter').value, sortBy = $('#sort-select').value;
+  const visible = approved.filter(item => (!query || item.name.toLocaleLowerCase().includes(query)) && (!cuisine || item.cuisine === cuisine) && (!neighborhood || item.neighborhood === neighborhood) && (!timing || item.timing === timing)).sort((a,b) => a[sortBy].localeCompare(b[sortBy]) || a.name.localeCompare(b.name));
   $('#collection-grid').innerHTML = visible.map(item => card(item)).join('') || '<div class="empty-state"><h3>No restaurants found</h3></div>';
   const removalCards = pendingRemovals.map(request => {
     const item = restaurants.find(restaurant => restaurant.id === request.restaurant_id) || {id:request.restaurant_id,name:request.restaurant_name,cuisine:request.cuisine,neighborhood:request.neighborhood,style:request.style,outdoor:request.outdoor,visited:null};
@@ -71,7 +71,7 @@ async function loadSharedData() {
   const error = restaurantResult.error || gameResult.error || memberResult.error || removalResult.error;
   if (error) { toast(`Could not sync: ${error.message}`); return; }
   const players = Object.fromEntries(memberResult.data.map(member => [member.user_id, member.player_name]));
-  restaurants = restaurantResult.data.map(item => ({id:item.id,name:item.name,cuisine:item.cuisine,neighborhood:item.neighborhood,style:item.style,outdoor:item.outdoor,distance:item.distance,note:item.note,visited:item.visited,approved:item.approved,addedBy:players[item.added_by] || 'Partner',createdAt:new Date(item.created_at).getTime()}));
+  restaurants = restaurantResult.data.map(item => ({id:item.id,name:item.name,cuisine:item.cuisine,neighborhood:item.neighborhood,style:item.style,outdoor:item.outdoor,timing:item.timing || 'Reservation',distance:item.distance,note:item.note,visited:item.visited,approved:item.approved,addedBy:players[item.added_by] || 'Partner',createdAt:new Date(item.created_at).getTime()}));
   pendingRemovals = removalResult.data.map(item => ({...item,requestedBy:players[item.requested_by] || 'Partner'}));
   history = gameResult.data.map(item => ({playedAt:item.played_at,winner:{id:item.winner_restaurant_id,name:item.winner_name,cuisine:item.winner_cuisine,neighborhood:item.winner_neighborhood},removed:item.removed || []}));
   const removedCounts = new Map();
@@ -189,12 +189,12 @@ $$('.link-button').forEach(button => button.onclick = () => showView(button.data
 $('#open-submit').onclick = $('#collection-add').onclick = () => { $('#restaurant-form').reset(); $('#modal').classList.add('open'); };
 $('#close-modal').onclick = () => $('#modal').classList.remove('open');
 $('#modal').onclick = event => { if (event.target.id === 'modal') $('#modal').classList.remove('open'); };
-$('#search-input').oninput = render; $('#cuisine-filter').onchange = render; $('#neighborhood-filter').onchange = render; $('#sort-select').onchange = render;
+$('#search-input').oninput = render; $('#cuisine-filter').onchange = render; $('#neighborhood-filter').onchange = render; $('#timing-filter').onchange = render; $('#sort-select').onchange = render;
 $('#toggle-sort').onclick = () => { const options = $('#sort-options'), open = options.hidden; options.hidden = !open; $('#toggle-sort').setAttribute('aria-expanded',String(open)); };
 $('#toggle-filter').onclick = () => { const options = $('#filter-options'), open = options.hidden; options.hidden = !open; $('#toggle-filter').setAttribute('aria-expanded',String(open)); };
 $('#restaurant-form').onsubmit = async event => {
   event.preventDefault(); const fields = Object.fromEntries(new FormData(event.currentTarget));
-  const {error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,note:fields.note,added_by:currentUser.id});
+  const {error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,timing:fields.timing,note:fields.note,added_by:currentUser.id});
   if (error) { toast(error.message); return; } $('#modal').classList.remove('open'); toast('Sent for approval'); await loadSharedData(); showView('pending');
 };
 document.addEventListener('click', async event => {
@@ -246,8 +246,16 @@ $('#resume-game').onclick = async () => {
 $('#game-back').onclick = () => showView('home');
 function showSettings() {
   $('#game-kicker').textContent = '';
-  $('#game-content').innerHTML = `<h1>Tonight’s settings</h1><div class="settings-grid"><div class="setting"><label>Distance</label><select id="g-distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></div><div class="setting"><label>Atmosphere</label><select id="g-style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></div><div class="setting"><label>Outdoor dining</label><select id="g-outdoor"><option value="">Choose…</option><option value="any">Either</option><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></div></div><div class="player-select"><label>Starting player</label><select id="g-player"><option>You</option><option>Becca</option></select></div><button class="button primary start-button" id="start-game">Start</button><div id="pool-warning"></div>`;
-  $('#g-player').value = playerName; $('#start-game').onclick = startGame;
+  const cuisines = [...new Set(restaurants.map(item => item.cuisine))].sort((a,b) => a.localeCompare(b));
+  $('#game-content').innerHTML = `<h1>Tonight’s settings</h1><div class="settings-grid"><div class="setting"><label>Distance</label><select id="g-distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></div><div class="setting"><label>Atmosphere</label><select id="g-style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></div><div class="setting"><label>Outdoor dining</label><select id="g-outdoor"><option value="">Choose…</option><option value="any">Either</option><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></div><div class="setting"><label>Timing</label><select id="g-timing"><option value="">Choose…</option><option>Reservation</option><option>Walk-in</option></select></div></div><details class="cuisine-exclusions"><summary id="exclude-summary">Exclude cuisines (0/3)</summary><div id="exclude-cuisines">${cuisines.map(cuisine => `<label><input type="checkbox" value="${esc(cuisine)}">${esc(cuisine)}</label>`).join('')}</div></details><div class="player-select"><label>Starting player</label><select id="g-player"><option>You</option><option>Becca</option></select></div><button class="button primary start-button" id="start-game">Start</button><div id="pool-warning"></div>`;
+  $('#g-player').value = playerName;
+  $('#exclude-cuisines').onchange = event => {
+    const checked = [...$('#exclude-cuisines').querySelectorAll('input:checked')];
+    if (checked.length > 3) { event.target.checked = false; toast('Choose up to 3 cuisines to exclude.'); }
+    const selected = $('#exclude-cuisines').querySelectorAll('input:checked').length;
+    $('#exclude-summary').textContent = `Exclude cuisines (${selected}/3)`;
+  };
+  $('#start-game').onclick = startGame;
 }
 async function startGame() {
   const {data:ongoing,error:ongoingError} = await db.from('game_sessions').select('*').eq('couple_id',coupleId).eq('status','in_progress').order('created_at',{ascending:false}).limit(1).maybeSingle();
@@ -258,9 +266,10 @@ async function startGame() {
     showView('home');
     return;
   }
-  const distance = $('#g-distance').value, style = $('#g-style').value, outdoor = $('#g-outdoor').value, starter = $('#g-player').value;
-  if (!distance || !style || !outdoor) { toast('Choose all three settings first.'); return; }
-  let pool = restaurants.filter(item => item.approved && item.distance === distance && item.style === style && (outdoor === 'any' || (outdoor === 'outdoor' ? item.outdoor !== 'indoor' : item.outdoor !== 'outdoor')));
+  const distance = $('#g-distance').value, style = $('#g-style').value, outdoor = $('#g-outdoor').value, timing = $('#g-timing').value, starter = $('#g-player').value;
+  if (!distance || !style || !outdoor || !timing) { toast('Choose all four settings first.'); return; }
+  const excludedCuisines = [...$('#exclude-cuisines').querySelectorAll('input:checked')].map(input => input.value);
+  let pool = restaurants.filter(item => item.approved && item.distance === distance && item.style === style && item.timing === timing && !excludedCuisines.includes(item.cuisine) && (outdoor === 'any' || (outdoor === 'outdoor' ? item.outdoor !== 'indoor' : item.outdoor !== 'outdoor')));
   if (pool.length < 5) { $('#pool-warning').innerHTML = `<div class="pool-warning">${pool.length} matches. Add restaurants or change settings.</div>`; return; }
   pool = pool.map(item => ({...item,weight:Math.max(1,Math.min(9,Math.floor((Date.now()-new Date((item.visited||'2020-01-01')+'T00:00:00'))/86400000/120)+1))}));
   const chosen = [];
@@ -288,7 +297,7 @@ function showRound() {
   };
 }
 async function finishGame(winner,removed) {
-  const winnerData = {id:winner.id,name:winner.name,cuisine:winner.cuisine,neighborhood:winner.neighborhood,style:winner.style,outdoor:winner.outdoor,note:winner.note};
+  const winnerData = {id:winner.id,name:winner.name,cuisine:winner.cuisine,neighborhood:winner.neighborhood,style:winner.style,outdoor:winner.outdoor,timing:winner.timing,note:winner.note};
   const {error:gameError} = await db.from('games').insert({couple_id:coupleId,started_by:currentUser.id,winner_restaurant_id:winner.id,winner_name:winner.name,winner_cuisine:winner.cuisine,winner_neighborhood:winner.neighborhood,removed}).select('id').single();
   if (gameError) { toast(gameError.message); return; }
   const {data,error} = await db.from('game_sessions').update({status:'completed',removed,winner:winnerData}).eq('couple_id',coupleId).eq('id',game.id).select('*').single();
@@ -296,7 +305,7 @@ async function finishGame(winner,removed) {
 }
 function renderWinner(winner) {
   $('#game-kicker').textContent = 'TONIGHT';
-  $('#game-content').innerHTML = `<h1>${esc(winner.name)}</h1><p class="game-subtitle">${esc(winner.cuisine)} · ${esc(winner.neighborhood)}</p><article class="restaurant-card final-pick"><div class="card-body"><div class="tags"><span class="tag">${esc(winner.style)}</span><span class="tag">${winner.outdoor === 'both' ? 'Indoor + outdoor' : winner.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span></div>${winner.note ? `<div class="meta note">${esc(winner.note)}</div>` : ''}</div></article><button class="button primary" id="done-game">Done</button>`;
+  $('#game-content').innerHTML = `<h1>${esc(winner.name)}</h1><p class="game-subtitle">${esc(winner.cuisine)} · ${esc(winner.neighborhood)}</p><article class="restaurant-card final-pick"><div class="card-body"><div class="tags"><span class="tag">${esc(winner.style)}</span><span class="tag">${winner.outdoor === 'both' ? 'Indoor + outdoor' : winner.outdoor === 'outdoor' ? 'Outdoor' : 'Indoor'}</span><span class="tag">${esc(winner.timing || 'Reservation')}</span></div>${winner.note ? `<div class="meta note">${esc(winner.note)}</div>` : ''}</div></article><button class="button primary" id="done-game">Done</button>`;
   $('#done-game').onclick = () => showView('home');
 }
 boot();
