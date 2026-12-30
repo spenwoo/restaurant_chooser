@@ -22,6 +22,12 @@ const NEIGHBORHOODS = {
 
 function esc(value = '') { return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
 function toast(message) { const element = $('#toast'); element.textContent = message; element.classList.add('show'); setTimeout(() => element.classList.remove('show'), 2600); }
+async function sendEmailNotification(type, id) {
+  try {
+    const { error } = await db.functions.invoke('email-notifications', { body: { type, id } });
+    if (error) console.warn('Email notification was not sent:', error.message);
+  } catch (error) { console.warn('Email notification was not sent:', error); }
+}
 function ago(date) { if (!date) return 'Not yet visited'; const days = Math.floor((Date.now() - new Date(`${date}T00:00:00`)) / 86400000); if (days < 1) return 'Visited today'; if (days < 30) return `Visited ${days} days ago`; const months = Math.floor(days / 30); if (months < 12) return `Visited ${months} month${months === 1 ? '' : 's'} ago`; const years = Math.floor(months / 12); return `Visited ${years} year${years === 1 ? '' : 's'} ago`; }
 function card(restaurant, options = {}) {
   const removal = options.removalRequest;
@@ -127,6 +133,10 @@ async function openCouple(data) {
   $('#app-header').hidden = false; showView('home'); await loadSharedData();
   if (!realtimeChannel) realtimeChannel = db.channel(`couple-${coupleId}`).on('postgres_changes',{event:'*',schema:'public',table:'restaurants',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'*',schema:'public',table:'restaurant_removal_requests',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'INSERT',schema:'public',table:'games',filter:`couple_id=eq.${coupleId}`},loadSharedData).on('postgres_changes',{event:'*',schema:'public',table:'game_sessions',filter:`couple_id=eq.${coupleId}`},event => handleGameSession(event.new)).subscribe();
   await syncActiveGame();
+  const requestedView = new URLSearchParams(location.search).get('view');
+  if (requestedView === 'pending') showView('pending');
+  else if (requestedView === 'game' && activeGame) await handleGameSession(activeGame);
+  if (requestedView) window.history.replaceState({}, '', location.pathname);
 }
 function mapGameSession(row) { return {id:row.id,starterName:row.starter_name,currentPlayer:row.current_player,round:Number(row.round),candidates:row.candidates,removed:row.removed||[],status:row.status,winner:row.winner,selected:[]}; }
 async function handleGameSession(row) {
@@ -199,8 +209,8 @@ $('#toggle-sort').onclick = () => { const options = $('#sort-options'), open = o
 $('#toggle-filter').onclick = () => { const options = $('#filter-options'), open = options.hidden; options.hidden = !open; $('#toggle-filter').setAttribute('aria-expanded',String(open)); };
 $('#restaurant-form').onsubmit = async event => {
   event.preventDefault(); const fields = Object.fromEntries(new FormData(event.currentTarget));
-  const {error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,timing:fields.timing,note:fields.note,added_by:currentUser.id});
-  if (error) { toast(error.message); return; } $('#modal').classList.remove('open'); toast('Sent for approval'); await loadSharedData(); showView('pending');
+  const {data:created,error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,timing:fields.timing,note:fields.note,added_by:currentUser.id}).select('id').single();
+  if (error) { toast(error.message); return; } await sendEmailNotification('restaurant_approval',created.id); $('#modal').classList.remove('open'); toast('Sent for approval'); await loadSharedData(); showView('pending');
 };
 document.addEventListener('click', async event => {
   const visitButton = event.target.closest('[data-visit]');
@@ -209,8 +219,8 @@ document.addEventListener('click', async event => {
   if (removeButton) {
     const item = restaurants.find(row => row.id === removeButton.dataset.requestRemoval);
     if (!item || !window.confirm(`Send a request to remove ${item.name}?`)) return;
-    const {error} = await db.rpc('request_restaurant_removal',{target_restaurant:item.id});
-    if (error) toast(error.message); else { toast('Removal sent for approval'); await loadSharedData(); showView('pending'); }
+    const {data:requestId,error} = await db.rpc('request_restaurant_removal',{target_restaurant:item.id});
+    if (error) toast(error.message); else { await sendEmailNotification('removal_approval',requestId); toast('Removal sent for approval'); await loadSharedData(); showView('pending'); }
     return;
   }
   const approveButton = event.target.closest('[data-approve]'), rejectButton = event.target.closest('[data-reject]');
@@ -282,6 +292,7 @@ async function startGame() {
   const row = {couple_id:coupleId,started_by:currentUser.id,starter_name:starter,current_player:starter === 'You' ? 'Becca' : 'You',round:0,status:'in_progress',candidates:chosen,removed:[]};
   const {data,error} = await db.from('game_sessions').insert(row).select('*').single();
   if (error) { toast(error.message); return; }
+  await sendEmailNotification('game_started',data.id);
   game = mapGameSession(data); await handleGameSession(data);
 }
 function showRound() {
@@ -297,7 +308,7 @@ function showRound() {
     const candidates = game.candidates.filter(item => !game.selected.includes(item.id));
     if (game.round === 0) {
       const {data,error} = await db.from('game_sessions').update({candidates,removed,current_player:game.starterName,round:1}).eq('couple_id',coupleId).eq('id',game.id).select('*').single();
-      if (error) { toast(error.message); return; } await handleGameSession(data);
+      if (error) { toast(error.message); return; } await sendEmailNotification('game_turn',data.id); await handleGameSession(data);
     } else await finishGame(candidates[0],removed);
   };
 }

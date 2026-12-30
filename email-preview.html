@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Restaurant Chooser email preview</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #172b45; background: #f1f3f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 18px 56px; }
+    main { width: min(100%, 680px); margin: 0 auto; }
+    h1 { margin: 0 0 7px; font-size: 25px; }
+    .intro { margin: 0 0 22px; color: #667681; font-size: 14px; line-height: 1.45; }
+    .switcher { display: flex; gap: 8px; margin-bottom: 18px; }
+    .switcher button { flex: 1; min-height: 42px; border: 1px solid #cbd7de; border-radius: 8px; color: #316da0; background: #fff; font: 700 14px Arial, sans-serif; cursor: pointer; }
+    .switcher button[aria-pressed="true"] { color: #fff; border-color: #316da0; background: #316da0; }
+    .message-frame { padding: 12px; border: 1px solid #dce3e8; border-radius: 14px; background: #e8ecef; }
+    .mail-head { display: grid; grid-template-columns: 48px 1fr; gap: 11px; align-items: center; padding: 7px 8px 16px; color: #697783; font-size: 13px; }
+    .avatar { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 50%; background: #316da0; color: #fff; font-weight: 700; }
+    .from { color: #172b45; font-weight: 700; }
+    .subject { padding: 0 8px 13px; color: #172b45; font-size: 17px; font-weight: 700; }
+    .preview { padding: 0 8px 12px; color: #6f7c87; font-size: 13px; }
+    .email-body { width: 100%; max-width: 552px; margin: 0 auto; overflow: hidden; border: 1px solid #dce3e8; border-radius: 16px; background: #fff; }
+    .color-line { height: 6px; background: linear-gradient(90deg,#fcfbfb 0 20%,#a3cbe5 20% 40%,#41a7ae 40% 60%,#979ea4 60% 80%,#316da0 80%); }
+    .content { padding: 28px; }
+    .brand { color: #172b45; text-decoration: none; font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+    .eyebrow { margin-top: 28px; color: #316da0; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
+    .title { margin: 10px 0 12px; color: #172b45; font-size: 28px; line-height: 1.15; }
+    .copy { margin: 0; color: #435568; font-size: 16px; line-height: 1.55; }
+    .detail { margin: 10px 0 0; color: #6f7c87; font-size: 14px; line-height: 1.45; }
+    .cta { display: inline-block; margin-top: 24px; padding: 14px 20px; border-radius: 8px; background: #316da0; color: #fff; text-decoration: none; font-size: 15px; font-weight: 700; }
+    .footnote { margin: 15px 3px 0; color: #74808a; font-size: 12px; line-height: 1.45; }
+    @media (max-width: 480px) { body { padding: 22px 12px 36px; } .switcher { gap: 5px; } .switcher button { padding: 6px; font-size: 12px; } .message-frame { padding: 8px; } .content { padding: 24px 22px; } .title { font-size: 26px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Email preview</h1>
+    <p class="intro">Choose an example to preview. Both the Restaurant Chooser name and the main button open the app.</p>
+    <div class="switcher" role="group" aria-label="Email type">
+      <button type="button" data-email="start" aria-pressed="true">Game start</button>
+      <button type="button" data-email="turn" aria-pressed="false">Player turn</button>
+      <button type="button" data-email="approval" aria-pressed="false">Approval</button>
+    </div>
+    <section class="message-frame" aria-live="polite">
+      <div class="mail-head"><div class="avatar">R</div><div><div class="from">Restaurant Chooser</div><div>notifications@woocarestaurantchooser.fyi</div></div></div>
+      <div class="subject" id="subject">A new game has started</div>
+      <div class="preview" id="preheader">A new game has started. Open it to see the five options.</div>
+      <div class="email-body">
+        <div class="color-line"></div>
+        <div class="content">
+          <a class="brand" href="https://woocarestaurantchooser.fyi/?view=game">Restaurant Chooser</a>
+          <div class="eyebrow" id="eyebrow">Game started</div>
+          <h2 class="title" id="title">Choose where to eat</h2>
+          <p class="copy" id="copy">A new game has started. Open it to see the five options.</p>
+          <p class="detail" id="detail" hidden></p>
+          <a class="cta" id="cta" href="https://woocarestaurantchooser.fyi/?view=game">Open game</a>
+        </div>
+      </div>
+    </section>
+    <p class="footnote">Email links do not force a new tab. Your email app and browser choose whether to reuse an existing tab or open another one.</p>
+  </main>
+  <script>
+    const examples = {
+      start: { subject: 'A new game has started', preview: 'A new game has started. Open it to see the five options.', eyebrow: '', title: 'Choose where to eat', copy: 'A new game has started. Open it to see the five options.', detail: '', action: 'Open game', url: 'https://woocarestaurantchooser.fyi/?view=game' },
+      turn: { subject: 'It’s your turn · Restaurant Chooser', preview: 'The other player has made their picks. Open the game to make yours.', eyebrow: '', title: 'Its your turn to choose', copy: 'The other player has made their picks. Open the game to make yours.', detail: '', action: 'Open game', url: 'https://woocarestaurantchooser.fyi/?view=game' },
+      approval: { subject: 'Approval needed', preview: 'A request is waiting for your review.', eyebrow: '', title: 'Approval needed', copy: 'A request is waiting for your review.', detail: '', action: 'Review request', url: 'https://woocarestaurantchooser.fyi/?view=pending' },
+    };
+    document.querySelectorAll('[data-email]').forEach(button => button.addEventListener('click', () => {
+      const email = examples[button.dataset.email];
+      document.querySelectorAll('[data-email]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      document.querySelector('#subject').textContent = email.subject;
+      document.querySelector('#preheader').textContent = email.preview;
+      const eyebrow = document.querySelector('#eyebrow'); eyebrow.textContent = email.eyebrow; eyebrow.hidden = !email.eyebrow;
+      document.querySelector('#title').textContent = email.title;
+      document.querySelector('#copy').textContent = email.copy;
+      const detail = document.querySelector('#detail'); detail.textContent = email.detail; detail.hidden = !email.detail;
+      const cta = document.querySelector('#cta'); cta.textContent = email.action; cta.href = email.url;
+      document.querySelector('.brand').href = email.url;
+    }));
+  </script>
+</body>
+</html>
