@@ -204,7 +204,11 @@ $('#send-test-email').onclick = async () => {
   button.disabled = true; status.textContent = 'Sending test emails…';
   const {error} = await db.functions.invoke('email-notifications', {body:{type:'test_email',id:crypto.randomUUID()}});
   button.disabled = false;
-  status.textContent = error ? `Could not send test emails: ${error.message}` : 'Test emails sent to both players.';
+  let detail = error?.message;
+  if (error?.context instanceof Response) {
+    try { detail = (await error.context.json()).error || detail; } catch {}
+  }
+  status.textContent = error ? `Could not send test emails: ${detail}` : 'Test emails sent to both players.';
 };
 
 $$('.icon-button').forEach(button => button.onclick = () => showView(button.dataset.view));

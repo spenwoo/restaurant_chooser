@@ -36,7 +36,11 @@ async function send(email: Email, type: string, targetId: string, recipientId: s
     headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: sender, to: [userResult.user.email], subject: email.subject, html: html(email), text: `${email.title}\n\n${email.body}\n\n${email.url}` }),
   });
-  if (!response.ok) throw new Error(`Email provider returned ${response.status}`);
+  if (!response.ok) {
+    const providerMessage = (await response.text()).slice(0, 1000);
+    console.error('Email provider rejected request:', response.status, providerMessage);
+    throw new Error(`Email provider returned ${response.status}: ${providerMessage}`);
+  }
   const { error } = await admin.from('email_notification_log').insert({ event_key: eventKey, notification_type: type, target_id: targetId, recipient_id: recipientId });
   if (error && error.code !== '23505') throw error;
 }
@@ -139,6 +143,6 @@ Deno.serve(async req => {
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch (error) {
     console.error('Email notification failed:', error);
-    return Response.json({ error: 'Email notification failed' }, { status: 500, headers: corsHeaders });
+    return Response.json({ error: error instanceof Error ? error.message : 'Email notification failed' }, { status: 500, headers: corsHeaders });
   }
 });
