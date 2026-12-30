@@ -10,7 +10,7 @@ const publishableKeys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || 
 const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}') as Record<string, string>;
 const publishableKey = publishableKeys.default;
 const secretKey = secretKeys.default;
-const resendKey = Deno.env.get('RESEND_API_KEY')!;
+const resendKey = (Deno.env.get('RESEND_API_KEY') || '').trim();
 const sender = 'Restaurant Chooser <notifications@woocarestaurantchooser.fyi>';
 const appUrl = 'https://woocarestaurantchooser.fyi';
 if (!publishableKey || !secretKey) throw new Error('Supabase publishable and secret API keys are required');
