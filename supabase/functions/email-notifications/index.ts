@@ -99,7 +99,17 @@ Deno.serve(async req => {
     const { data: { user }, error: authError } = await userClient.auth.getUser();
     if (authError || !user) return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
 
-    if (body.type === 'restaurant_approval') {
+    if (body.type === 'test_email') {
+      const { data: membership, error: membershipError } = await admin.from('couple_members').select('couple_id').eq('user_id', user.id).maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership) return Response.json({ error: 'Shared table not found' }, { status: 403, headers: corsHeaders });
+      const oneMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+      const { data: recentTest } = await admin.from('email_notification_log').select('id').eq('notification_type', 'test_email').eq('recipient_id', user.id).gte('sent_at', oneMinuteAgo).limit(1);
+      if (recentTest?.length) return Response.json({ error: 'A test email was sent recently. Try again in a minute.' }, { status: 429, headers: corsHeaders });
+      for (const recipient of await members(membership.couple_id)) {
+        await send({ to: '', url: appUrl, subject: 'Restaurant Chooser email test', title: 'Email notifications are working', body: 'This is a test email for your shared Restaurant Chooser account.', action: 'Open Restaurant Chooser' }, 'test_email', String(body.id || crypto.randomUUID()), recipient.user_id);
+      }
+    } else if (body.type === 'restaurant_approval') {
       const { data, error } = await admin.from('restaurants').select('id,couple_id,name,cuisine,neighborhood,added_by,approved').eq('id', body.id).maybeSingle();
       if (error) throw error;
       if (!data || data.approved || data.added_by !== user.id) throw new Error('Approval request not found');

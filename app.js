@@ -198,6 +198,14 @@ $('#auth-form').onsubmit = async event => {
   } else $('#auth-message').textContent = 'Check that email to confirm your password, then sign in.';
 };
 $('#sign-out').onclick = async () => { const {error} = await db.auth.signOut(); if (error) toast(error.message); };
+$('#send-test-email').onclick = async () => {
+  if (!window.confirm('Send one test email to each player in your shared table?')) return;
+  const button = $('#send-test-email'), status = $('#email-test-status');
+  button.disabled = true; status.textContent = 'Sending test emails…';
+  const {error} = await db.functions.invoke('email-notifications', {body:{type:'test_email',id:crypto.randomUUID()}});
+  button.disabled = false;
+  status.textContent = error ? `Could not send test emails: ${error.message}` : 'Test emails sent to both players.';
+};
 
 $$('.icon-button').forEach(button => button.onclick = () => showView(button.dataset.view));
 $$('.link-button').forEach(button => button.onclick = () => showView(button.dataset.view));
