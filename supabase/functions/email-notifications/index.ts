@@ -6,11 +6,15 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const publishableKeys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}') as Record<string, string>;
+const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}') as Record<string, string>;
+const publishableKey = publishableKeys.default;
+const secretKey = secretKeys.default;
 const resendKey = Deno.env.get('RESEND_API_KEY')!;
 const sender = 'Restaurant Chooser <notifications@woocarestaurantchooser.fyi>';
 const appUrl = 'https://woocarestaurantchooser.fyi';
-const admin = createClient(supabaseUrl, serviceKey);
+if (!publishableKey || !secretKey) throw new Error('Supabase publishable and secret API keys are required');
+const admin = createClient(supabaseUrl, secretKey);
 
 type Member = { user_id: string; player_name: string };
 type Email = { to: string; subject: string; eyebrow?: string; title: string; body: string; detail?: string; action: string; url: string };
@@ -84,14 +88,14 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const authHeader = req.headers.get('Authorization') || '';
-    const isScheduled = authHeader === `Bearer ${serviceKey}`;
+    const isScheduled = req.headers.get('apikey') === secretKey;
     const body = await req.json();
     if (body.type === 'approval_reminders' && isScheduled) {
       await remindOutstandingApprovals();
       return Response.json({ ok: true }, { headers: corsHeaders });
     }
     if (!authHeader || isScheduled) return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
-    const userClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(supabaseUrl, publishableKey, { global: { headers: { Authorization: authHeader } } });
     const { data: { user }, error: authError } = await userClient.auth.getUser();
     if (authError || !user) return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
 

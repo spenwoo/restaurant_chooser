@@ -209,7 +209,10 @@ $('#toggle-sort').onclick = () => { const options = $('#sort-options'), open = o
 $('#toggle-filter').onclick = () => { const options = $('#filter-options'), open = options.hidden; options.hidden = !open; $('#toggle-filter').setAttribute('aria-expanded',String(open)); };
 $('#restaurant-form').onsubmit = async event => {
   event.preventDefault(); const fields = Object.fromEntries(new FormData(event.currentTarget));
-  const {data:created,error} = await db.from('restaurants').insert({couple_id:coupleId,name:fields.name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,timing:fields.timing,note:fields.note,added_by:currentUser.id}).select('id').single();
+  const name = fields.name.trim();
+  const duplicate = restaurants.some(item => item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase());
+  if (duplicate && !window.confirm(`“${name}” is already in your restaurant list. It may be a duplicate. Submit it anyway?`)) return;
+  const {data:created,error} = await db.from('restaurants').insert({couple_id:coupleId,name,cuisine:fields.cuisine,neighborhood:fields.neighborhood,style:fields.style,outdoor:fields.outdoor,distance:fields.distance,timing:fields.timing,note:fields.note,added_by:currentUser.id}).select('id').single();
   if (error) { toast(error.message); return; } await sendEmailNotification('restaurant_approval',created.id); $('#modal').classList.remove('open'); toast('Sent for approval'); await loadSharedData(); showView('pending');
 };
 document.addEventListener('click', async event => {

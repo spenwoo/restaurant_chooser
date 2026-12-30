@@ -16,6 +16,8 @@ Email delivery uses Resend. Before it can send from the chosen address:
 3. Create a Resend API key. Keep it private; do not put it in `app.js` or commit it.
 4. Add the key as the Supabase Edge Function secret `RESEND_API_KEY`.
 5. Deploy `supabase/functions/email-notifications` and apply `supabase/email_notification_log.sql` to the Supabase project.
-6. In Supabase Cron, schedule the `email-notifications` Edge Function with body `{ "type": "approval_reminders" }` every three days. Use the project’s secret key for the scheduled invocation’s authorization, never its publishable key.
+6. Store the default Supabase secret API key in Supabase Vault as `email_notification_secret_key`.
+7. Deploy with `supabase/config.toml` so the function validates user sessions itself and scheduled secret-key calls are accepted.
+8. Apply `supabase/email_notification_cron.sql` to schedule outstanding-approval reminders every three days at 09:00 UTC. The key remains in Vault and is sent only as the `apikey` header.
 
 The app invokes the function after a restaurant suggestion or removal request is submitted, after a game starts, and when a game passes to the next player. The function sends only after confirming the request/game in Supabase. Reminder delivery checks pending requests and the last delivery timestamp.
