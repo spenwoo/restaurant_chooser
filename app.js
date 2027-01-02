@@ -6,7 +6,7 @@ let restaurants = [], history = [], pendingRemovals = [], game = {}, activeGame 
 let currentUser = null, coupleId = null, playerName = null, realtimeChannel = null, authMode = 'signin', selectedLogin = 'Spencer';
 const LOGIN_EMAILS = {Spencer:'spencerwoo4@gmail.com',Becca:'beccadriever@gmail.com'};
 const AUTH_REDIRECT_URL = 'https://woocarestaurantchooser.fyi';
-const CUISINES = ['American','Burmese','Chinese','Ethiopian','Filipino','French','Indian','Italian','Japanese','Korean','Mediterranean','Mexican','Puerto Rican','Scandinavian','Seafood','Thai','Vietnamese','Other'];
+const CUISINES = ['American','Burmese','Chinese','Ethiopian','Filipino','French','Indian','Italian','Japanese','Korean','Mediterranean','Mexican','Puerto Rican','Scandinavian','Seafood','Thai','Vietnamese','Other'].sort((a,b) => a.localeCompare(b));
 const NEIGHBORHOODS = {
   Manhattan: [
     'Inwood','Washington Heights (North)','Washington Heights (South)','Hamilton Heights-Sugar Hill','Manhattanville-West Harlem','Morningside Heights','Harlem (North)','Harlem (South)','East Harlem (North)','East Harlem (South)','Upper West Side-Manhattan Valley','Upper West Side (Central)','Upper West Side-Lincoln Square','Upper East Side-Yorkville','Upper East Side-Carnegie Hill','Upper East Side-Lenox Hill-Roosevelt Island',"Hell's Kitchen",'Midtown-Times Square','East Midtown-Turtle Bay','Chelsea-Hudson Yards','Midtown South-Flatiron-Union Square','Murray Hill-Kips Bay','Gramercy','West Village','Greenwich Village','Stuyvesant Town-Peter Cooper Village','East Village','SoHo-Little Italy-Hudson Square','Tribeca-Civic Center','Lower East Side','Chinatown-Two Bridges','Financial District-Battery Park City'
@@ -125,7 +125,8 @@ function showPasswordRecovery() {
 }
 function populateRestaurantOptions() {
   $('#cuisine-options').innerHTML = '<option value="">Choose…</option>' + CUISINES.map(value => `<option>${esc(value)}</option>`).join('');
-  $('#neighborhood-options').innerHTML = '<option value="">Choose…</option>' + Object.entries(NEIGHBORHOODS).map(([borough,items]) => `<optgroup label="${esc(borough)}">${items.map(value => `<option>${esc(value)}</option>`).join('')}</optgroup>`).join('');
+  const neighborhoods = [...new Set(Object.values(NEIGHBORHOODS).flat())].sort((a,b) => a.localeCompare(b));
+  $('#neighborhood-options').innerHTML = '<option value="">Choose…</option>' + neighborhoods.map(value => `<option>${esc(value)}</option>`).join('');
 }
 async function openCouple(data) {
   coupleId = data.couple_id; playerName = data.player_name;
@@ -277,7 +278,7 @@ $('#game-back').onclick = () => showView('home');
 function showSettings() {
   $('#game-kicker').textContent = '';
   const cuisines = [...new Set(restaurants.map(item => item.cuisine))].sort((a,b) => a.localeCompare(b));
-  $('#game-content').innerHTML = `<h1>Tonight’s settings</h1><div class="settings-grid"><div class="setting"><label>Distance</label><select id="g-distance"><option value="">Choose…</option><option>Close</option><option>Far</option></select></div><div class="setting"><label>Atmosphere</label><select id="g-style"><option value="">Choose…</option><option>Fancy</option><option>Casual</option></select></div><div class="setting"><label>Outdoor dining</label><select id="g-outdoor"><option value="">Choose…</option><option value="any">Either</option><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></div><div class="setting"><label>Timing</label><select id="g-timing"><option value="">Choose…</option><option>Reservation</option><option>Walk-in</option></select></div></div><details class="cuisine-exclusions"><summary id="exclude-summary">Exclude cuisines (0/3)</summary><div id="exclude-cuisines">${cuisines.map(cuisine => `<label><input type="checkbox" value="${esc(cuisine)}">${esc(cuisine)}</label>`).join('')}</div></details><div class="player-select"><label>Starting player</label><select id="g-player"><option>You</option><option>Becca</option></select></div><button class="button primary start-button" id="start-game">Start</button><div id="pool-warning"></div>`;
+  $('#game-content').innerHTML = `<h1>Tonight’s settings</h1><div class="settings-grid"><div class="setting"><label>Distance</label><select id="g-distance"><option value="">Choose…</option><option value="any">Either</option><option>Close</option><option>Far</option></select></div><div class="setting"><label>Atmosphere</label><select id="g-style"><option value="">Choose…</option><option value="any">Either</option><option>Fancy</option><option>Casual</option></select></div><div class="setting"><label>Outdoor dining</label><select id="g-outdoor"><option value="">Choose…</option><option value="any">Either</option><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select></div><div class="setting"><label>Timing</label><select id="g-timing"><option value="">Choose…</option><option value="any">Either</option><option>Reservation</option><option>Walk-in</option></select></div></div><details class="cuisine-exclusions"><summary id="exclude-summary">Exclude cuisines (0/3)</summary><div id="exclude-cuisines">${cuisines.map(cuisine => `<label><input type="checkbox" value="${esc(cuisine)}">${esc(cuisine)}</label>`).join('')}</div></details><div class="player-select"><label>Starting player</label><select id="g-player"><option>You</option><option>Becca</option></select></div><button class="button primary start-button" id="start-game">Start</button><div id="pool-warning"></div>`;
   $('#g-player').value = playerName;
   $('#exclude-cuisines').onchange = event => {
     const checked = [...$('#exclude-cuisines').querySelectorAll('input:checked')];
@@ -299,7 +300,7 @@ async function startGame() {
   const distance = $('#g-distance').value, style = $('#g-style').value, outdoor = $('#g-outdoor').value, timing = $('#g-timing').value, starter = $('#g-player').value;
   if (!distance || !style || !outdoor || !timing) { toast('Choose all four settings first.'); return; }
   const excludedCuisines = [...$('#exclude-cuisines').querySelectorAll('input:checked')].map(input => input.value);
-  let pool = restaurants.filter(item => item.approved && item.distance === distance && item.style === style && item.timing === timing && !excludedCuisines.includes(item.cuisine) && (outdoor === 'any' || (outdoor === 'outdoor' ? item.outdoor !== 'indoor' : item.outdoor !== 'outdoor')));
+  let pool = restaurants.filter(item => item.approved && (distance === 'any' || item.distance === distance) && (style === 'any' || item.style === style) && (timing === 'any' || item.timing === timing) && !excludedCuisines.includes(item.cuisine) && (outdoor === 'any' || (outdoor === 'outdoor' ? item.outdoor !== 'indoor' : item.outdoor !== 'outdoor')));
   if (pool.length < 5) { $('#pool-warning').innerHTML = `<div class="pool-warning">${pool.length} matches. Add restaurants or change settings.</div>`; return; }
   pool = pool.map(item => ({...item,weight:Math.max(1,Math.min(9,Math.floor((Date.now()-new Date((item.visited||'2020-01-01')+'T00:00:00'))/86400000/120)+1))}));
   const chosen = [];
